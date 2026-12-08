@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+exec > >(tee -a /var/log/minitv-demo-install.log) 2>&1
 bundle="$1"
 release="$2"
 base=/opt/minitv-demo
