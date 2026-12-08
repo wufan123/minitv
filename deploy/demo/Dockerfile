@@ -8,4 +8,5 @@ COPY deploy/demo/seed.py /app/seed_demo.py
 RUN useradd --uid 10001 --create-home minitv && chown -R minitv:minitv /app
 USER minitv
 WORKDIR /app/backend
+ENV PYTHONPATH=/app/backend
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "18110", "--workers", "1"]
