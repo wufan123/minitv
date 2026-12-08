@@ -8,6 +8,7 @@ import secrets
 import shutil
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,8 +18,14 @@ INSTANCE = "i-j6c2t89srk74yg3esis7"
 
 
 def call(*args: str, timeout: int = 1200) -> dict:
-    result = subprocess.run([CLI, *args, "-i", INSTANCE, "--output", "json"],
-                            capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+    attempts = 3 if args[0] == "upload" else 1
+    for attempt in range(attempts):
+        result = subprocess.run([CLI, *args, "-i", INSTANCE, "--output", "json"],
+                                capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+        if result.returncode == 0 or attempt + 1 == attempts:
+            break
+        print("Retrying temporary file transfer after transport failure", flush=True)
+        time.sleep(2 * (attempt + 1))
     output = result.stdout
     error = result.stderr
     for secret in secret_values():
