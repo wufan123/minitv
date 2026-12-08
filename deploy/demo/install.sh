@@ -3,11 +3,15 @@ set -euo pipefail
 exec > >(tee -a /var/log/minitv-demo-install.log) 2>&1
 bundle="$1"
 release="$2"
+umask 077
+chmod 600 "$bundle"
 base=/opt/minitv-demo
 install -d -m 755 "$base/releases" "$base/media"
 mkdir "$base/releases/$release"
-tar -xzf "$bundle" -C "$base/releases/$release"
+tar --no-same-permissions -xzf "$bundle" -C "$base/releases/$release"
 target="$base/releases/$release"
+chmod 755 "$target"
+chmod -R a+rX "$target/site"
 if [[ ! -f "$base/.env" ]]; then
     install -m 600 "$target/demo.env" "$base/.env"
 fi
@@ -45,5 +49,12 @@ install -m 644 deploy/demo/nginx.conf /etc/nginx/sites-available/minitv-demo
 ln -sfn /etc/nginx/sites-available/minitv-demo /etc/nginx/sites-enabled/minitv-demo
 nginx -t
 systemctl reload nginx
-curl -fsS -H 'Host: 47.86.26.136' http://127.0.0.1/health
-printf '\nDemo deployment ready\n'
+for attempt in $(seq 1 10); do
+    if curl -fsS -H 'Host: 47.86.26.136' http://127.0.0.1/health; then
+        rm -f "$bundle"
+        printf '\nDemo deployment ready\n'
+        exit 0
+    fi
+    sleep 1
+done
+exit 1
