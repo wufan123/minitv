@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.08.3",
+  "target": "aliyun-demo",
+  "status": "failed",
+  "sha": "736d323652b82312b39ac6688a734386cd82ef4e",
+  "short_sha": "736d3236",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_demo.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-08T22:28:05+08:00",
+  "finished_at": "2026-12-08T22:28:27+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 34280,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Hong Kong demo installation diagnostics",
+  "dirty": false
+}
