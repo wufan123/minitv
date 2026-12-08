@@ -26,6 +26,9 @@ def call(*args: str, timeout: int = 1200) -> dict:
         error = error.replace(secret, "[REDACTED]")
     if result.returncode:
         raise RuntimeError(f"Workbench failed ({result.returncode}): {output[:1500]} {error[:1000]}")
+    # Workbench v1.0.6 upload reports plain-text progress even with --output json.
+    if args[0] == "upload":
+        return {"uploaded": True}
     data = json.loads(output)
     if data.get("exit_code", 0):
         raise RuntimeError(f"Remote command failed: {data.get('stderr', '')}\n{data.get('stdout', '')[-4000:]}")

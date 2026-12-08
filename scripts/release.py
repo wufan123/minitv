@@ -119,7 +119,7 @@ def parse_iso(value: str) -> datetime | None:
 
 
 def git(*args: str, check: bool = True) -> str:
-    proc = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
+    proc = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and proc.returncode != 0:
         raise ReleaseError(f"git {' '.join(args)} 失败: {proc.stderr.strip() or proc.stdout.strip()}")
     return proc.stdout.strip()
@@ -328,7 +328,7 @@ def load_records() -> list[dict]:
 def commit_record(paths: list[Path], message: str) -> bool:
     """只提交指定文件（pathspec 提交，不碰其他会话的改动）。失败仅警告。"""
     rels = [str(p.relative_to(REPO)) for p in paths]
-    add = subprocess.run(["git", "add", "--", *rels], cwd=REPO, capture_output=True, text=True)
+    add = subprocess.run(["git", "add", "--", *rels], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if add.returncode != 0:
         return False
     commit = subprocess.run(
@@ -336,6 +336,8 @@ def commit_record(paths: list[Path], message: str) -> bool:
         cwd=REPO,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     return commit.returncode == 0
 
