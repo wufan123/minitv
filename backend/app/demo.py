@@ -1,0 +1,77 @@
+"""Optional demo login and locally generated sample playback, disabled by default."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.modules.account import service as account
+from app.modules.account.models import User
+from app.modules.content.models import Drama, Episode
+from app.modules.playback import service as playback
+
+router = APIRouter(tags=["demo"])
+
+
+def enabled() -> bool:
+    return os.environ.get("APP_ENV") == "demo" and os.environ.get("DEMO_MODE") == "1"
+
+
+def require_demo() -> None:
+    if not enabled():
+        raise HTTPException(404, "not found")
+
+
+@router.post("/v1/auth/demo", dependencies=[Depends(require_demo)])
+def demo_login(request: Request, db: Session = Depends(get_db)) -> dict:
+    device = request.headers.get("X-Device-Id", "")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", device):
+        raise HTTPException(400, "valid device identifier required")
+    # Never sign into a real email account: demo identities have a reserved domain.
+    suffix = hashlib.sha256(device.encode()).hexdigest()[:32]
+    email = f"demo-{suffix}@example.invalid"
+    # Serialize first-use requests from the same browser to avoid duplicate accounts.
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int(suffix[:15], 16)})
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = account._new_user(db, email=email, display_name="体验用户")
+        db.commit()
+    return {"token": account._issue_session(user), "demo": True}
+
+
+def check_media_signature(path: str, token: str, expires: int, gen: int, secret: bytes) -> None:
+    if not playback.verify_token(path, expires, token, gen, secret):
+        raise HTTPException(403, "invalid or expired playback token")
+
+
+@router.get("/videos/{video_id}/", dependencies=[Depends(require_demo)])
+def sample_video(video_id: str, token: str = "", expires: int = 0, gen: int = 0,
+                 db: Session = Depends(get_db)) -> FileResponse:
+    if not re.fullmatch(r"demo-[1-3]-[1-3]", video_id):
+        raise HTTPException(404, "sample not found")
+    check_media_signature(f"/videos/{video_id}/", token, expires, gen, playback.video_secret())
+    episode = db.scalar(select(Episode).where(Episode.bunny_video_id == video_id))
+    drama = db.get(Drama, episode.drama_id) if episode else None
+    if (not episode or not drama or episode.status != "published" or drama.status != "published"
+            or gen != playback.generation(episode.id)):
+        raise HTTPException(403, "sample unavailable")
+    sample = Path(os.environ.get("DEMO_MEDIA_DIR", "/media")) / f"sample-{video_id.split('-')[1]}.mp4"
+    if not sample.is_file():
+        raise HTTPException(404, "sample file missing")
+    return FileResponse(sample, media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/images/subs/{episode_id}/", dependencies=[Depends(require_demo)])
+def sample_subtitles(episode_id: int, token: str = "", expires: int = 0, gen: int = 0) -> PlainTextResponse:
+    check_media_signature(f"/images/subs/{episode_id}/", token, expires, gen, playback.image_secret())
+    return PlainTextResponse("WEBVTT\n\n00:00:00.000 --> 00:00:15.000\nMiniTV 演示样片 / Demo sample\n",
+                             media_type="text/vtt")

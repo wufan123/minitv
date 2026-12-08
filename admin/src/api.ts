@@ -68,12 +68,13 @@ export function forceReauth(reason = "expired"): void {
   }
   // Already on the login screen: clearing the token is all that is needed, and
   // the form must keep working (a failed login also answers 401).
-  if (window.location.pathname.startsWith("/login")) return;
+  const routerBase = (import.meta.env.VITE_ROUTER_BASE || "").replace(/\/$/, "");
+  if (window.location.pathname.startsWith(`${routerBase}/login`)) return;
   if (reauthInFlight) return;
   reauthInFlight = true;
-  const here = `${window.location.pathname}${window.location.search}`;
+  const here = `${window.location.pathname.slice(routerBase.length)}${window.location.search}`;
   const query = reason === "manual" ? "" : "expired=1&";
-  window.location.replace(`/login?${query}next=${encodeURIComponent(here)}`);
+  window.location.replace(`${routerBase}/login?${query}next=${encodeURIComponent(here)}`);
 }
 
 export class ApiError extends Error {

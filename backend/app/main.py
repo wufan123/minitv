@@ -102,6 +102,10 @@ def _register_routers() -> None:
 
 _register_routers()
 
+# This router exposes only explicitly enabled, disposable demonstration data.
+from app.demo import router as demo_router
+app.include_router(demo_router)
+
 
 @app.middleware("http")
 async def record_api_key_events(request: Request, call_next):

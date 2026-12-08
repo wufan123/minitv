@@ -69,6 +69,11 @@ function AppShell() {
 
   return (
     <div className="app" id="app">
+      {import.meta.env.VITE_DEMO_MODE === "1" && !playing && (
+        <div style={{ textAlign: "center", background: "#33220e", color: "#ffd99a", padding: "6px 12px", fontSize: 12 }}>
+          {locale === "zh" ? "功能演示 · 测试样片与测试金币 · 不产生真实付款" : "Demo · Sample videos and test coins · No real payments"}
+        </div>
+      )}
       {!playing && tab !== "me" && (
         <header className="topbar">
           {searching ? null : tab === "home" ? (

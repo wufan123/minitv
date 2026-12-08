@@ -19,7 +19,6 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -34,6 +33,28 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows uses the same exclusive byte-range release lock.
+    import msvcrt
+
+    class _WindowsFileLock:
+        LOCK_EX = 2
+        LOCK_NB = 4
+        LOCK_UN = 8
+
+        @staticmethod
+        def flock(fd: int, operation: int) -> None:
+            position = os.lseek(fd, 0, os.SEEK_CUR)
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                mode = msvcrt.LK_UNLCK if operation & 8 else msvcrt.LK_NBLCK
+                msvcrt.locking(fd, mode, 1)
+            finally:
+                os.lseek(fd, position, os.SEEK_SET)
+
+    fcntl = _WindowsFileLock()
 
 try:
     from zoneinfo import ZoneInfo
@@ -214,7 +235,10 @@ def lock_status() -> dict:
             fcntl.flock(fd, fcntl.LOCK_UN)
         except OSError:
             info["held"] = True
-        raw = os.read(fd, 65536).decode(errors="replace")
+        try:
+            raw = os.read(fd, 65536).decode(errors="replace")
+        except OSError:  # Windows prevents reading the byte another process locked.
+            raw = ""
         if raw.strip():
             try:
                 info["meta"] = json.loads(raw)

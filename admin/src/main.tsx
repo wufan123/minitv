@@ -12,7 +12,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       locale={zhCN}
       theme={{ token: { colorPrimary: "#E53B3E", borderRadius: 8 } }}
     >
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE || "/"}>
         <App />
       </BrowserRouter>
     </ConfigProvider>

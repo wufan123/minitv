@@ -6,6 +6,7 @@ import {
   loginWithFacebook,
   loginWithGoogle,
   sendEmailCode,
+  postJson,
   type AuthProviders,
 } from "../api";
 import type { Locale } from "../copy";
@@ -220,6 +221,19 @@ function LoginForm({
 
   const disabled = busy !== "idle";
 
+  const demoLogin = async () => {
+    setBusy("verifying");
+    setError(null);
+    try {
+      const result = await postJson<{ token: string }>("/v1/auth/demo", {});
+      await onToken(result.token);
+    } catch (err) {
+      setError(messageFor(err, locale));
+    } finally {
+      setBusy("idle");
+    }
+  };
+
   return (
     <>
       <button className="sheet-mask auth-mask" onClick={onClose} aria-label={t(locale, "close")} />
@@ -233,6 +247,14 @@ function LoginForm({
         </header>
 
         <div className="auth-body">
+          {import.meta.env.VITE_DEMO_MODE === "1" && (
+            <div style={{ marginBottom: 16 }}>
+              <p className="auth-hint">{locale === "zh" ? "演示环境：使用体验账号，无需邮箱验证码。" : "Demo: try a disposable account without email."}</p>
+              <button type="button" className="auth-primary" disabled={disabled} onClick={demoLogin}>
+                {locale === "zh" ? "进入体验账号" : "Try demo account"}
+              </button>
+            </div>
+          )}
           {step === "email" ? (
             <>
               <p className="auth-hint">{t(locale, "sign_in_hint")}</p>
