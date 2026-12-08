@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.08.1",
+  "target": "aliyun-demo",
+  "status": "failed",
+  "sha": "3de0b6173891e923084017f645b9c5c9e1e87ab1",
+  "short_sha": "3de0b617",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_demo.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-08T22:25:03+08:00",
+  "finished_at": "2026-12-08T22:25:11+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 26260,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Hong Kong IP demo via Workbench, local sample videos",
+  "dirty": false
+}
