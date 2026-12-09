@@ -1,0 +1,25 @@
+{
+  "version": "v2026.12.09.3",
+  "target": "aliyun-demo-media",
+  "status": "failed",
+  "sha": "da13ce98d6588514fedcc717280a920208b6920c",
+  "short_sha": "da13ce98",
+  "command": [
+    "python",
+    "work/replace_demo_samples.py",
+    "--stage",
+    "/var/tmp/minitv-video-update-4f105b8b6e03"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-09T09:45:02+08:00",
+  "finished_at": "2026-12-09T09:45:03+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 8964,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Replace demo clips and preserve matching manual upload records",
+  "dirty": false
+}
