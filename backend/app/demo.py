@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -56,7 +57,7 @@ def check_media_signature(path: str, token: str, expires: int, gen: int, secret:
 @router.get("/videos/{video_id}/", dependencies=[Depends(require_demo)])
 def sample_video(video_id: str, token: str = "", expires: int = 0, gen: int = 0,
                  db: Session = Depends(get_db)) -> FileResponse:
-    if not re.fullmatch(r"demo-[1-3]-[1-3]", video_id):
+    if not re.fullmatch(r"demo-[1-3]-[1-3]|[0-9a-f]{32}", video_id):
         raise HTTPException(404, "sample not found")
     check_media_signature(f"/videos/{video_id}/", token, expires, gen, playback.video_secret())
     episode = db.scalar(select(Episode).where(Episode.bunny_video_id == video_id))
@@ -64,7 +65,16 @@ def sample_video(video_id: str, token: str = "", expires: int = 0, gen: int = 0,
     if (not episode or not drama or episode.status != "published" or drama.status != "published"
             or gen != playback.generation(episode.id)):
         raise HTTPException(403, "sample unavailable")
-    sample = Path(os.environ.get("DEMO_MEDIA_DIR", "/media")) / f"sample-{video_id.split('-')[1]}.mp4"
+    directory = Path(os.environ.get("DEMO_MEDIA_DIR", "/media"))
+    if video_id.startswith("demo-"):
+        filename = f"sample-{video_id.split('-')[1]}.mp4"
+    else:
+        alias_file = directory / "aliases.json"
+        aliases = json.loads(alias_file.read_text()) if alias_file.is_file() else {}
+        filename = aliases.get(video_id, "")
+        if not isinstance(filename, str) or not re.fullmatch(r"sample-[1-3]\.mp4", filename):
+            raise HTTPException(404, "sample mapping missing")
+    sample = directory / filename
     if not sample.is_file():
         raise HTTPException(404, "sample file missing")
     return FileResponse(sample, media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
