@@ -15,6 +15,8 @@ interface Props {
   quality?: string;
   onQualitiesChange?: (qualities: string[]) => void;
   onFinished?: () => void;
+  /** Feed gestures stay on an HTML surface rather than the browser's video layer. */
+  captureGestures?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export function EpisodeView({
   quality = "Auto",
   onQualitiesChange,
   onFinished,
+  captureGestures = false,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const handleRef = useRef<PlayerHandle | null>(null);
@@ -51,6 +54,7 @@ export function EpisodeView({
     let heartbeat = 0;
     let cancelled = false;
     let finished = false;
+    let startPlayback: (() => void) | null = null;
 
     const report = (kind: "start" | "progress" | "complete", position: number) => {
       postJson(`/v1/playback/${kind}`, { episode_id: episodeId, position_seconds: position }).catch(() => undefined);
@@ -85,12 +89,14 @@ export function EpisodeView({
           handle.setQuality(quality);
         }
         const start = () => {
+          if (cancelled) return;
           if (resumeSeconds > 0) video.currentTime = resumeSeconds;
           video.playbackRate = playbackSpeed;
           video.play().catch(() => setPaused(true));
           report("start", resumeSeconds);
           heartbeat = window.setInterval(() => report("progress", Math.floor(video.currentTime || 0)), 15000);
         };
+        startPlayback = start;
         if (video.readyState >= 1) start();
         else video.addEventListener("loadedmetadata", start, { once: true });
         video.addEventListener("timeupdate", onTime);
@@ -105,6 +111,7 @@ export function EpisodeView({
       window.clearInterval(heartbeat);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("ended", finish);
+      if (startPlayback) video.removeEventListener("loadedmetadata", startPlayback);
       handle?.destroy();
       handleRef.current = null;
     };
@@ -149,7 +156,30 @@ export function EpisodeView({
 
   return (
     <>
-      <video ref={videoRef} playsInline onClick={toggle} />
+      <video
+        ref={videoRef}
+        playsInline
+        className={captureGestures ? "feed-video" : undefined}
+        onClick={captureGestures ? undefined : toggle}
+        disablePictureInPicture={captureGestures}
+        disableRemotePlayback={captureGestures}
+        controlsList={captureGestures ? "nofullscreen noremoteplayback nodownload" : undefined}
+        {...(captureGestures ? {
+          "webkit-playsinline": "true",
+          "x5-playsinline": "true",
+          "x5-video-player-type": "h5",
+          "x5-video-player-fullscreen": "false",
+        } : {})}
+      />
+      {captureGestures && (
+        <button
+          type="button"
+          className="playback-touch-surface"
+          data-player-surface
+          aria-label={paused ? "Play" : "Pause"}
+          onClick={toggle}
+        />
+      )}
       {failed && <div className="lock">Could not play</div>}
       {paused && playable && (
         <button

@@ -27,7 +27,8 @@ export function ForYouPage({ locale, onOpenDrama }: Props) {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const loadingRef = useRef(false);
-  const startY = useRef(0);
+  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const suppressClickUntil = useRef(0);
 
   const cursorRef = useRef<string | null>(null);
   const hasMoreRef = useRef(true);
@@ -81,11 +82,31 @@ export function ForYouPage({ locale, onOpenDrama }: Props) {
   return (
     <div
       className="feed"
-      onTouchStart={(event) => { startY.current = event.touches[0].clientY; }}
+      onTouchStart={(event) => {
+        const target = event.target as Element;
+        if (event.touches.length !== 1 || target.closest(".sheet, .sheet-mask, .rail, .meta-row, .next-cta")) {
+          gesture.current = null;
+          return;
+        }
+        const touch = event.touches[0];
+        gesture.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchCancel={() => { gesture.current = null; }}
       onTouchEnd={(event) => {
-        const delta = startY.current - event.changedTouches[0].clientY;
-        if (Math.abs(delta) < 40) return;
+        const start = gesture.current;
+        gesture.current = null;
+        if (!start) return;
+        const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+        if (!touch) return;
+        const delta = start.y - touch.clientY;
+        if (Math.abs(delta) < 40 || Math.abs(delta) <= Math.abs(start.x - touch.clientX)) return;
+        suppressClickUntil.current = Date.now() + 350;
         go(delta > 0 ? index + 1 : index - 1);
+      }}
+      onClickCapture={(event) => {
+        if (Date.now() >= suppressClickUntil.current) return;
+        event.preventDefault();
+        event.stopPropagation();
       }}
       onWheel={(event) => {
         if (Math.abs(event.deltaY) < 30) return;
@@ -155,14 +176,17 @@ function FeedSlot({
 
   return (
     <div className="slot">
-      <EpisodeView
+      {active ? <EpisodeView
         dramaId={drama.id}
         episodeId={episode.id}
         resumeSeconds={item.resume_seconds}
         active={active}
         playable
+        captureGestures
         onFinished={() => setFinished(true)}
-      />
+      /> : (
+        drama.cover_url && <img className="feed-preview" src={thumb(drama.cover_url, IMG.banner)} alt="" loading="lazy" />
+      )}
       <div className="scrim" />
       <div className="rail">
         <div className="avatar" onClick={() => onOpenDrama(drama.id)} role="button" tabIndex={0}>
