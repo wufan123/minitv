@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.09.1",
+  "target": "aliyun-demo-media",
+  "status": "failed",
+  "sha": "e686ca2098a55424e4945e0aac3eefcd8fd3c7c6",
+  "short_sha": "e686ca20",
+  "command": [
+    "python",
+    "work/replace_demo_samples.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-09T09:37:47+08:00",
+  "finished_at": "2026-12-09T09:41:20+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 33376,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Replace the three demo clips with user-provided MP4 files",
+  "dirty": false
+}
