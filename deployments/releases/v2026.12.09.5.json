@@ -1,0 +1,25 @@
+{
+  "version": "v2026.12.09.5",
+  "target": "aliyun-demo-media",
+  "status": "published",
+  "sha": "495882f6999d211745e5b26b3b650cdc5cc77732",
+  "short_sha": "495882f6",
+  "command": [
+    "python",
+    "work/replace_demo_samples.py",
+    "--stage",
+    "/var/tmp/minitv-video-update-4f105b8b6e03"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-09T09:46:24+08:00",
+  "finished_at": "2026-12-09T09:46:28+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 22700,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Complete local playback mappings for the two user-uploaded clips",
+  "dirty": false
+}
