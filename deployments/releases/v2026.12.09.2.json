@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.09.2",
+  "target": "aliyun-demo",
+  "status": "published",
+  "sha": "0e27df25077763ff179a3d9fe609f46464bb5f32",
+  "short_sha": "0e27df25",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_demo.py"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-09T09:43:50+08:00",
+  "finished_at": "2026-12-09T09:44:29+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 9660,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Preserve uploaded demo video IDs while supporting local playback aliases",
+  "dirty": false
+}
