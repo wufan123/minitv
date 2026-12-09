@@ -4,6 +4,8 @@ export interface PlayerHandle {
   video: HTMLVideoElement;
   destroy: () => void;
   setQuality: (quality: string) => void;
+  /** Optional startup buffer gate for progressively fragmented MP4. */
+  ready?: Promise<void>;
 }
 
 /**

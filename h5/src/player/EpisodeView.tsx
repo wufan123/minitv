@@ -3,6 +3,8 @@ import { postJson } from "../api";
 import { IconPlayCenter } from "../icons";
 import type { PlaybackAuth } from "../types";
 import { attachHls, type PlayerHandle } from "./hls";
+import { installPlayerDebug } from "./debug";
+import { attachMp4Mse, localMediaUrl } from "./mp4-mse";
 
 interface Props {
   dramaId: number;
@@ -50,11 +52,13 @@ export function EpisodeView({
     if (!active || !playable) return;
     const video = videoRef.current;
     if (!video) return;
+    const stopDebug = installPlayerDebug(video, episodeId, captureGestures);
     let handle: PlayerHandle | null = null;
     let heartbeat = 0;
     let cancelled = false;
     let finished = false;
     let startPlayback: (() => void) | null = null;
+    let playbackFailed = false;
 
     const report = (kind: "start" | "progress" | "complete", position: number) => {
       postJson(`/v1/playback/${kind}`, { episode_id: episodeId, position_seconds: position }).catch(() => undefined);
@@ -81,15 +85,23 @@ export function EpisodeView({
           if (!cancelled && auth.allowed === false) setFailed(true);
           return;
         }
-        handle = attachHls(video, auth.url, (levels) => {
-          onQualitiesChangeRef.current?.(levels);
-        });
+        if (captureGestures && import.meta.env.VITE_FEED_MSE === "1" && !auth.url.includes(".m3u8")) {
+          handle = attachMp4Mse(video, localMediaUrl(auth.url), () => {
+            playbackFailed = true;
+            if (!cancelled) setFailed(true);
+          });
+        } else {
+          handle = attachHls(video, auth.url, (levels) => {
+            onQualitiesChangeRef.current?.(levels);
+          });
+        }
         handleRef.current = handle;
         if (quality) {
           handle.setQuality(quality);
         }
-        const start = () => {
-          if (cancelled) return;
+        const start = async () => {
+          await handle?.ready;
+          if (cancelled || playbackFailed) return;
           if (resumeSeconds > 0) video.currentTime = resumeSeconds;
           video.playbackRate = playbackSpeed;
           video.play().catch(() => setPaused(true));
@@ -108,6 +120,7 @@ export function EpisodeView({
 
     return () => {
       cancelled = true;
+      stopDebug();
       window.clearInterval(heartbeat);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("ended", finish);
