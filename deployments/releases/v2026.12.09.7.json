@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.09.7",
+  "target": "aliyun-demo-h5",
+  "status": "published",
+  "sha": "83f362aa36184d2a60956a6e66b1a5614e747b23",
+  "short_sha": "83f362aa",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_h5.py"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-09T11:05:46+08:00",
+  "finished_at": "2026-12-09T11:05:54+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 20572,
+    "agent_session": "01a2532c-c1b0-70d3-9a7b-3e580a93bd4c",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Huawei OpenHarmony 7 phone-validated MediaSource feed fix; build VITE_FEED_MSE=1 VITE_DEMO_MODE=1 VITE_API_BASE=http://47.86.26.136",
+  "dirty": false
+}
