@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.10.2",
+  "target": "aliyun-test",
+  "status": "published",
+  "sha": "830043b0dd59d712f1b8cafff6ef6cc2f9bc73f8",
+  "short_sha": "830043b0",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_test.py"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-10T22:09:02+08:00",
+  "finished_at": "2026-12-10T22:10:39+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 19200,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Complete develop test deployment on port 3001 with API retry and public health verification",
+  "dirty": false
+}
