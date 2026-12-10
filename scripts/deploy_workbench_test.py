@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime
+import gzip
 import hashlib
 import hmac
 import json
@@ -102,6 +103,9 @@ def package() -> Path:
     shutil.copyfile(WORK / "test.env", staging / "test.env")
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     (staging / "site" / "test-version.json").write_text(json.dumps({"branch": "develop", "sha": sha}))
+    for asset in (staging / "site").rglob("*"):
+        if asset.suffix in (".js", ".css"):
+            asset.with_suffix(asset.suffix + ".gz").write_bytes(gzip.compress(asset.read_bytes(), mtime=0))
     bundle = WORK / "minitv-test.tar.gz"
     with tarfile.open(bundle, "w:gz") as archive:
         for entry in staging.iterdir():
