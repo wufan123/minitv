@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.10.3",
+  "target": "aliyun-test",
+  "status": "published",
+  "sha": "59d6bce7827ddea431b6b5905ebb49eb59c3d46d",
+  "short_sha": "59d6bce7",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_test.py"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-10T22:14:35+08:00",
+  "finished_at": "2026-12-10T22:15:47+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 20100,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Serve precompressed develop frontend assets on test port 3001 after slow public transfer verification",
+  "dirty": false
+}
