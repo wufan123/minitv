@@ -109,7 +109,7 @@ def package() -> Path:
     return bundle
 
 
-def ecs(action: str, **extra: str) -> dict:
+def ecs(action: str, _attempt: int = 0, **extra: str) -> dict:
     config = json.loads((Path.home() / ".workbench" / "config.json").read_text())
     credentials = config["profiles"][PROFILE]
     params = {"Action": action, "Version": "2014-05-26", "Format": "JSON",
@@ -127,6 +127,12 @@ def ecs(action: str, **extra: str) -> dict:
     except urllib.error.HTTPError as error:
         result = json.load(error)
         raise RuntimeError(f"ECS {action}: {result.get('Code')}: {result.get('Message')}") from None
+    except (urllib.error.URLError, TimeoutError):
+        if _attempt >= 2:
+            raise
+        print(f"Retrying ECS {action} after network failure", flush=True)
+        time.sleep(2 * (_attempt + 1))
+        return ecs(action, _attempt + 1, **extra)
 
 
 def open_test_port() -> None:
@@ -168,6 +174,22 @@ def main() -> None:
     result = call("exec", "-c", f"bash /var/tmp/minitv-test-install.sh /var/tmp/minitv-test.tar.gz {name}", "--timeout", "1800", timeout=1900)
     print(result.get("stdout", "")[-2500:], flush=True)
     open_test_port()
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(URL + "/health", timeout=15) as response:
+                health = json.load(response)
+                if health.get("status") != "ok":
+                    raise RuntimeError(f"Test health check failed: {health}")
+            with urllib.request.urlopen(URL + "/test-version.json", timeout=15) as response:
+                version = json.load(response)
+            sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            if version != {"branch": "develop", "sha": sha}:
+                raise RuntimeError("Public test endpoint does not serve the deployed commit")
+            break
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(2)
     print(f"Test deployment ready: {URL}", flush=True)
 
 
