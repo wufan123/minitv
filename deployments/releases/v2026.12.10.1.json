@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.10.1",
+  "target": "aliyun-test",
+  "status": "failed",
+  "sha": "1e0a91c8d05cc1bf088c6b197776642a61dcd8c3",
+  "short_sha": "1e0a91c8",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_test.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-10T22:04:40+08:00",
+  "finished_at": "2026-12-10T22:08:29+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 22008,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "develop test environment on Manila ECS i-5ts855rfiw9x8u2q1h4t HTTP port 3001",
+  "dirty": false
+}
