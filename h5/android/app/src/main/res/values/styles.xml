@@ -7,18 +7,30 @@
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:windowBackground">#0C0A0B</item>
+        <item name="android:colorBackground">#0C0A0B</item>
         <item name="android:statusBarColor">#0C0A0B</item>
         <item name="android:navigationBarColor">#0C0A0B</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:background">@null</item>
+        <!-- Android 15 draws transparent system bars over the window. Capacitor's
+             WebView margins expose this background in the safe areas. -->
+        <item name="android:windowBackground">#0C0A0B</item>
+        <item name="android:colorBackground">#0C0A0B</item>
+        <item name="android:background">#0C0A0B</item>
         <item name="android:statusBarColor">#0C0A0B</item>
         <item name="android:navigationBarColor">#0C0A0B</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
 

@@ -88,6 +88,8 @@ try {
   const native = await evaluate("({platform:window.Capacitor.getPlatform(),origin:location.origin,title:document.title})");
   assert.equal(native.platform, "android");
   assert.equal(native.origin, "https://localhost");
+  // Allow the Android compositor to paint the loaded page before screencap.
+  await sleep(1500);
   writeFileSync("artifacts/android-home.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
   await evaluate("document.querySelector('.tabs [data-tab=foryou]').click()");
   await waitFor("Boolean(document.querySelector('.feed video')?.currentSrc.startsWith('blob:') && document.querySelector('.feed video').currentTime > 1)");
