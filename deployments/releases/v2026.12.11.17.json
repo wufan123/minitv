@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.11.17",
+  "target": "aliyun-test",
+  "status": "failed",
+  "sha": "985b63cce7f02b29851b05cc3d8a6418891cbb49",
+  "short_sha": "985b63cc",
+  "command": [
+    "python",
+    "scripts/deploy_bunny_media.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-11T22:04:48+08:00",
+  "finished_at": "2026-12-11T22:08:54+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 19140,
+    "agent_session": "01a259e1-7d7a-7590-a8db-0a4d0173399e",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Enable verified Bunny playback on existing Manila API",
+  "dirty": false
+}
