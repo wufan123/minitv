@@ -13,6 +13,7 @@
 .workbuddy/
 
 # local runtimes
+work/
 .venv/
 __pycache__/
 *.py[cod]

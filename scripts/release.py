@@ -70,6 +70,7 @@ LOCK_NAME = "minitv-release.lock"
 UPLOAD_WORKERS = 6
 VERIFY_UA = "lite-tv-release/1.0"
 VERSION_RE = re.compile(r"^v(\d{4})\.(\d{2})\.(\d{2})\.(\d+)$")
+_active_authority = None
 
 
 class ReleaseError(Exception):
@@ -164,6 +165,7 @@ class ReleaseLock:
         self.path = path
         self.wait = wait_seconds
         self.fd: int | None = None
+        self.authority = None
 
     def _read_meta_file(self) -> dict:
         try:
@@ -204,6 +206,26 @@ class ReleaseLock:
                 time.sleep(2)
         self.fd = fd
         self._write_meta(meta)
+        from release_authority import AuthorityBusy, ReleaseAuthority, enabled, server_status
+        if enabled(REPO):
+            global _active_authority
+            self.authority = ReleaseAuthority(self.wait, meta)
+            os.environ["MINITV_RELEASE_TOKEN"] = self.authority.token
+            _active_authority = self.authority
+            if meta.get("target") != "ci-bootstrap" or "lock" in server_status():
+                try:
+                    self.authority.acquire(next_version())
+                except Exception as error:
+                    try:
+                        self.authority.release()
+                    except Exception:
+                        pass
+                    self.authority = None
+                    _active_authority = None
+                    self.release()
+                    if isinstance(error, AuthorityBusy):
+                        raise LockBusy(error.holder) from error
+                    raise ReleaseError(f"服务器发布锁不可用：{error}") from error
 
     def update_meta(self, meta: dict) -> None:
         if self.fd is not None:
@@ -212,6 +234,16 @@ class ReleaseLock:
     def release(self) -> None:
         if self.fd is None:
             return
+        global _active_authority
+        if self.authority is not None:
+            try:
+                self.authority.release()
+            except Exception as error:
+                print(f"服务器发布锁释放请求失败：{error}", file=sys.stderr)
+            finally:
+                self.authority = None
+                _active_authority = None
+                os.environ.pop("MINITV_RELEASE_TOKEN", None)
         try:
             self._write_meta({})
         except OSError:
@@ -263,6 +295,8 @@ def describe_lock(info: dict) -> str:
 # ---------------------------------------------------------------- 版本号
 
 def next_version() -> str:
+    if _active_authority is not None and _active_authority.version:
+        return _active_authority.version
     today = now().strftime("%Y.%m.%d")
     prefix = f"v{today}."
     max_n = 0
@@ -282,6 +316,7 @@ def create_tag(version: str, sha: str, target: str) -> None:
     if git("tag", "-l", version):
         raise ReleaseError(f"tag {version} 已存在（不应发生，请人工检查）")
     git("tag", "-a", version, "-m", f"LiteTV {target} release {version}", sha)
+    os.environ["MINITV_RELEASE_VERSION"] = version
 
 
 def delete_tag(version: str) -> None:
@@ -294,6 +329,8 @@ def write_record(record: dict) -> Path:
     RECORDS_DIR.mkdir(parents=True, exist_ok=True)
     path = RECORDS_DIR / f"{record['version']}.json"
     path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+    if _active_authority is not None:
+        _active_authority.record(record)
     return path
 
 
@@ -552,7 +589,16 @@ def verify_public(match_digest: str, base_url: str | None = None) -> bool:
 
 def cmd_status(args: argparse.Namespace) -> int:
     info = lock_status()
-    records = load_records()[: max(0, args.limit)]
+    records = load_records()
+    server = None
+    from release_authority import enabled, server_status
+    if enabled(REPO):
+        server = server_status()
+        merged = {record.get("version") or record.get("_file"): record for record in records}
+        for record in server.get("records", []):
+            merged[record.get("version") or record.get("_file")] = record
+        records = sorted(merged.values(), key=lambda record: record.get("_mtime", 0), reverse=True)
+    records = records[: max(0, args.limit)]
     current: dict | None = None
     current_error: str | None = None
     try:
@@ -568,6 +614,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps({
             "lock": info,
+            "server_authority": server,
             "current": current,
             "current_error": current_error,
             "releases": records,
@@ -575,6 +622,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         return 0
 
     print(f"🔄 发布锁：{describe_lock(info)}")
+    if server is not None:
+        print(f"🔒 服务器共享发布锁：{describe_lock(server['lock'])}" if "lock" in server else "🔒 服务器共享发布锁：尚未初始化或暂不可达")
     if current:
         print(
             f"🌐 线上当前版本：{current.get('version')}（{current.get('sha', '')[:8]}，"
@@ -813,6 +862,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     cmd = [c for c in args.cmd if c != "--"]
     if not cmd:
         raise ReleaseError("缺少要执行的命令，用法: release.py run --target server -- ./scripts/deploy_server.sh")
+    if args.target == "ci-bootstrap" and not any(Path(value).name == "setup_github_runner.py" for value in cmd):
+        raise ReleaseError("ci-bootstrap 仅允许执行 scripts/setup_github_runner.py")
 
     tree_dirty = bool(git("status", "--porcelain"))
     if tree_dirty and not args.allow_dirty:

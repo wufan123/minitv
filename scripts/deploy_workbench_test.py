@@ -29,6 +29,22 @@ CLI = os.environ.get("WORKBENCH_EXE", r"D:\Tools\WorkbenchCLI\workbench.exe")
 
 
 def call(*args: str, timeout: int = 1200) -> dict:
+    if os.environ.get("MINITV_DEPLOY_LOCAL") == "1":
+        if args[0] == "upload":
+            destination = Path(args[2])
+            if not str(destination).startswith("/var/tmp/minitv-"):
+                raise RuntimeError("Unexpected local deployment upload destination")
+            shutil.copyfile(args[1], destination)
+            destination.chmod(0o600)
+            return {"uploaded": True}
+        if args[0] != "exec":
+            raise RuntimeError("Unsupported local deployment operation")
+        limit = int(args[args.index("--timeout") + 1]) if "--timeout" in args else timeout
+        proc = subprocess.run(["bash", "-lc", args[args.index("-c") + 1]], capture_output=True,
+                              text=True, encoding="utf-8", timeout=limit)
+        if proc.returncode:
+            raise RuntimeError((proc.stdout + proc.stderr)[-5000:])
+        return {"stdout": proc.stdout, "stderr": proc.stderr, "exit_code": 0}
     for attempt in range(3 if args[0] == "upload" else 1):
         proc = subprocess.run([CLI, *args, "-P", PROFILE, "-r", REGION,
                                "-i", INSTANCE, "-o", "json"], capture_output=True,
@@ -57,6 +73,13 @@ def prepare() -> None:
     WORK.mkdir(parents=True, exist_ok=True)
     env = WORK / "test.env"
     if env.exists():
+        return
+    if os.environ.get("MINITV_DEPLOY_LOCAL") == "1":
+        server_env = Path("/opt/minitv-test/.env")
+        if not server_env.is_file():
+            raise RuntimeError("Bootstrap the test environment before enabling the CI runner")
+        shutil.copyfile(server_env, env)
+        env.chmod(0o600)
         return
     pg, redis, admin = (secrets.token_urlsafe(24) for _ in range(3))
     values = {
@@ -140,6 +163,9 @@ def ecs(action: str, _attempt: int = 0, **extra: str) -> dict:
 
 
 def open_test_port() -> None:
+    if os.environ.get("MINITV_DEPLOY_LOCAL") == "1":
+        print("CI reuses the existing test port; public access will be verified", flush=True)
+        return
     instance = ecs("DescribeInstanceAttribute", InstanceId=INSTANCE)
     groups = instance["SecurityGroupIds"]["SecurityGroupId"]
     if not groups:
