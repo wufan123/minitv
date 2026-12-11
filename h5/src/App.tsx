@@ -74,6 +74,42 @@ function AppShell() {
           {locale === "zh" ? "功能演示 · 测试样片与测试金币 · 不产生真实付款" : "Demo · Sample videos and test coins · No real payments"}
         </div>
       )}
+      <header className="desktop-header">
+        <button
+          className="desktop-brand"
+          type="button"
+          onClick={() => { setDramaId(null); setSearching(false); setTab("home"); }}
+          aria-label="MiniTV Home"
+        >
+          <span className="brand-m">M</span>
+          <span className="brand-rest">iniTV</span>
+        </button>
+        <nav className="desktop-nav" aria-label="Primary navigation">
+          {TABS.map((item) => {
+            const active = item.id === tab && !searching && !playing;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={active ? "desktop-nav-item on" : "desktop-nav-item"}
+                aria-current={active ? "page" : undefined}
+                onClick={() => { setDramaId(null); setSearching(false); setTab(item.id); }}
+              >
+                {t(locale, item.key)}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="desktop-tools">
+          <button className="desktop-search" type="button" onClick={() => setSearching(true)}>
+            <IconSearch />
+            <span>{t(locale, "search")}</span>
+          </button>
+          <button className="desktop-locale" type="button" onClick={switchLocale}>
+            {locale === "zh" ? "EN" : "中"}
+          </button>
+        </div>
+      </header>
       {!playing && tab !== "me" && (
         <header className="topbar">
           {searching ? null : tab === "home" ? (

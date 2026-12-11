@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getJson } from "../api";
 import type { Locale } from "../copy";
 import { t, floorName } from "../copy";
@@ -169,9 +169,11 @@ function Discover({
 
 function BannerCarousel({ banners, locale, onOpen }: { banners: Banner[]; locale: Locale; onOpen: (id: number) => void }) {
   const [page, setPage] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
   return (
     <div className="banner">
       <div
+        ref={trackRef}
         className="banner-track"
         onScroll={(event) => {
           const el = event.currentTarget;
@@ -224,6 +226,25 @@ function BannerCarousel({ banners, locale, onOpen }: { banners: Banner[]; locale
       {banners.length > 1 && (
         <div className="dots" aria-hidden="true">
           {banners.map((banner, index) => <i key={banner.id} className={index === page ? "on" : ""} />)}
+        </div>
+      )}
+      {banners.length > 1 && (
+        <div className="banner-thumbnails" aria-label={locale === "zh" ? "选择主视觉" : "Choose featured drama"}>
+          {banners.map((banner, index) => (
+            <button
+              key={banner.id}
+              type="button"
+              className={index === page ? "banner-thumbnail on" : "banner-thumbnail"}
+              aria-label={banner.title || banner.headline || `Slide ${index + 1}`}
+              aria-pressed={index === page}
+              onClick={() => {
+                const track = trackRef.current;
+                if (track) track.scrollTo({ left: track.clientWidth * index, behavior: "smooth" });
+              }}
+            >
+              <img src={thumb(banner.cover_url, IMG.card)} alt="" loading="lazy" decoding="async" />
+            </button>
+          ))}
         </div>
       )}
     </div>

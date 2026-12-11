@@ -186,16 +186,17 @@ export function PlayPage({ dramaId, locale, onBack, onOpenRewards }: Props) {
   };
 
   return (
-    <div
-      className={current.locked ? "play locked-view" : "play"}
-      onTouchStart={(event) => { startY.current = event.touches[0].clientY; }}
-      onTouchEnd={(event) => {
-        if (sheet) return;
-        const delta = startY.current - event.changedTouches[0].clientY;
-        if (Math.abs(delta) < 40) return;
-        go(delta > 0 ? index + 1 : index - 1);
-      }}
-    >
+    <div className="play-layout">
+      <div
+        className={current.locked ? "play locked-view" : "play"}
+        onTouchStart={(event) => { startY.current = event.touches[0].clientY; }}
+        onTouchEnd={(event) => {
+          if (sheet) return;
+          const delta = startY.current - event.changedTouches[0].clientY;
+          if (Math.abs(delta) < 40) return;
+          go(delta > 0 ? index + 1 : index - 1);
+        }}
+      >
       <div className="snap" style={{ transform: `translateY(-${index * 100}%)` }}>
         {payload.items.map((episode, position) => (
           <div className="slot" key={episode.id}>
@@ -369,6 +370,31 @@ export function PlayPage({ dramaId, locale, onBack, onOpenRewards }: Props) {
           onClose={() => setPremiumOpen(false)}
         />
       )}
+      </div>
+      <aside className="play-episode-panel" aria-label={t(locale, "all_episodes_bar", { count: payload.items.length })}>
+        <header className="play-episode-head">
+          <h2>{payload.drama.title}</h2>
+          <span>{t(locale, "all_episodes_bar", { count: payload.items.length })}</span>
+        </header>
+        <div className="play-episode-list">
+          {payload.items.map((episode, position) => (
+            <button
+              key={episode.id}
+              type="button"
+              className={`play-episode-item${position === index ? " on" : ""}${episode.locked ? " locked" : ""}`}
+              aria-current={position === index ? "true" : undefined}
+              onClick={() => go(position)}
+            >
+              <span className="play-episode-number">{String(episode.episode_number).padStart(2, "0")}</span>
+              <span className="play-episode-copy">
+                <b>{t(locale, "episode_short", { number: episode.episode_number })}</b>
+                <i>{episode.title}</i>
+              </span>
+              {episode.locked && <IconLock size={15} />}
+            </button>
+          ))}
+        </div>
+      </aside>
     </div>
   );
 }

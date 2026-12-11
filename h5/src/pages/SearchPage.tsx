@@ -35,11 +35,11 @@ export function SearchPage({ locale, onOpen, onBack }: { locale: Locale; onOpen:
         <button className="icon-btn" onClick={onBack}>←</button>
         <h1>{t(locale, "search")}</h1>
       </div>
-      <form className="search" onSubmit={(event) => { event.preventDefault(); search(); }}>
+      <form className="search search-form" onSubmit={(event) => { event.preventDefault(); search(); }}>
         <input value={query} placeholder={t(locale, "search")} onChange={(event) => setQuery(event.target.value)} />
       </form>
       {error && <div className="center"><button className="retry" onClick={() => search()}>{t(locale, "retry")}</button></div>}
-      <div className="search">
+      <div className="search search-content">
         {trending.map((term) => (
           <button key={term} className="term" onClick={() => search(term)}>{term}</button>
         ))}
