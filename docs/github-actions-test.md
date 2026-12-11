@@ -2,8 +2,9 @@
 
 GitHub Actions 工作流：`.github/workflows/develop-test.yml`。
 推送 `develop` 后自动构建 H5 和 admin，再通过 `python scripts/release.py run`
-更新马尼拉测试环境 `http://8.220.191.169:3001/`。也可在 Actions 页面选择
-develop 分支手动运行。其他分支和 PR 不会触发这个部署任务。
+更新马尼拉测试环境 `http://8.220.191.169:3001/`。其他分支和 PR 不会触发
+这个部署任务。仓库默认分支目前是 main；工作流同步到默认分支后，才可在
+Actions 页面选择 develop 分支手动运行，自动推送部署不受此限制。
 
 专用 Linux Runner 在 ECS 上作为 systemd 服务运行，名称 `minitv-test-manila`，
 标签 `minitv-test`，安装目录 `/opt/minitv-ci/runner`。本机关闭不影响部署。
