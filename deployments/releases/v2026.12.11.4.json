@@ -1,0 +1,26 @@
+{
+  "version": "v2026.12.11.4",
+  "target": "ci-bootstrap",
+  "status": "published",
+  "sha": "72219c80ff0d9af547faaf78535697ff27353e1e",
+  "short_sha": "72219c80",
+  "command": [
+    "python",
+    "scripts/setup_github_runner.py",
+    "--bundle",
+    "work/ci-source.bundle",
+    "--install-runner"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-11T14:01:14+08:00",
+  "finished_at": "2026-12-11T14:02:26+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 25732,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Publish develop CI configuration and install dedicated cloud GitHub Actions runner",
+  "dirty": false
+}
