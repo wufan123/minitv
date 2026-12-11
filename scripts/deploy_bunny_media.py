@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import argparse
 import os
 from pathlib import Path
 import secrets
@@ -13,6 +14,9 @@ from deploy_workbench_test import ROOT, WORK, call
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--skip-transcode-check", action="store_true", help="Activate configuration while provider encoding is pending; playback remains unverified")
+    args = parser.parse_args()
     if not os.environ.get("MINITV_RELEASE_TOKEN"):
         raise RuntimeError("Run only via python scripts/release.py run --target aliyun-test")
     env = ROOT / ".env"
@@ -133,6 +137,51 @@ if result.returncode:
  error=result.stderr.splitlines()[-1] if result.stderr else 'unknown'
  print('Last verification error:',error if error.startswith('RuntimeError:') else error.partition(':')[0],flush=True)
  raise RuntimeError('Live media verification failed; see the last successful check above')
+'''
+            if args.skip_transcode_check:
+                checks = r'''
+import subprocess
+compose=['docker','compose','--env-file','/opt/minitv-test/.env','-f','/opt/minitv-test/current/deploy/test/compose.yml','exec','-T','api']
+subprocess.run(compose+['pytest','-q','tests/test_bunny_integration.py','tests/test_bunny_webhook.py','tests/test_demo_mode.py'],check=True)
+code=r"""
+import base64,hashlib,hmac,json,os,uuid
+from app.modules.common import bunny
+from app.db import get_engine,make_session_factory
+from app.modules.content.models import Drama,Episode
+from app.modules.playback.service import authorize
+from sqlalchemy import select
+payload={'VideoLibraryId':int(os.environ['BUNNY_STREAM_LIBRARY_ID']),'VideoGuid':str(uuid.uuid4()),'Status':9}
+raw=json.dumps(payload).encode()
+headers={'Content-Type':'application/json','X-BunnyStream-Signature':hmac.new(os.environ['BUNNY_STREAM_READONLY_API_KEY'].encode(),raw,hashlib.sha256).hexdigest(),'X-BunnyStream-Signature-Version':'v1','X-BunnyStream-Signature-Algorithm':'hmac-sha256'}
+status,_,body=bunny._http('POST','http://127.0.0.1:18110/v1/bunny/callback',data=raw,headers=headers)
+if status!=200 or not json.loads(body).get('ignored'):raise RuntimeError('Native callback check failed')
+print('Deployed native callback authentication: OK',flush=True)
+with make_session_factory(get_engine())() as db:
+ episode=db.scalar(select(Episode).join(Drama,Drama.id==Episode.drama_id).where(Episode.bunny_video_id=='demo-1-1',Episode.status=='published',Drama.status=='published'))
+ if episode:
+  auth=authorize(db,drama_id=episode.drama_id,episode_id=episode.id,user_id=None)
+  status,_,body=bunny._http('GET',auth['url'].replace('http://8.220.191.169:3001','http://127.0.0.1:18110'))
+  if status!=200 or not body:raise RuntimeError('Existing demo playback check failed')
+  print('Existing demo playback: OK',flush=True)
+path='healthcheck/'+str(uuid.uuid4())+'.png'
+data=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=')
+try:
+ bunny.storage_upload(path,data,'image/png')
+ status,_,body=bunny._http('GET',bunny.image_url(path))
+ if status!=200 or body!=data:raise RuntimeError('Live cover CDN check failed')
+ status,_,body=bunny._http('GET',bunny.sign_image_url(path)['url'])
+ if status!=200 or body!=data:raise RuntimeError('Live signed resource check failed')
+ print('Storage upload and public/signed CDN: OK',flush=True)
+finally:bunny.storage_delete(path)
+for video_id,video in bunny.list_stream_videos().items():
+ if video.get('title') in {'[MiniTV integration check - temporary]','[MiniTV integration smoke test - temporary]'}:
+  bunny.delete_stream_video(video_id)
+print('Temporary integration videos removed',flush=True)
+print('Provider transcoding and HLS playback remain unverified',flush=True)
+"""
+result=subprocess.run(compose+['python','-'],input=code,text=True,capture_output=True)
+print(result.stdout,flush=True)
+if result.returncode:raise RuntimeError('Media configuration checks failed')
 '''
             result = call("exec", "-c", "python3 - <<'PY'\n" + checks + "\nPY", "--timeout", "540")
             print(result["stdout"], flush=True)
