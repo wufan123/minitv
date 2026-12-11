@@ -16,7 +16,8 @@
 - 进程退出（含崩溃）锁自动释放，不会留下死锁；锁文件内写有持有者信息（用户/Hostname/PID/Codex 会话 ID/目标/版本/开始时间），`release.py status` 可查看。
 - **跨 worktree 生效**：worktree 共享同一 ` .git` 目录，同一台机器上所有 Agent / 终端共用一个锁。
 - 锁被占用时：默认等待 60 秒（`--wait N` 可调，`--wait 0` 立即失败退出，exit code 3）。
-- 局限：多台机器 / 多份 clone 之间目前没有共享锁（仓库还没有 remote）。所有发布必须在本仓库进行；接入 remote 后再补服务端锁。
+- 2026-12-11 起增加服务器共享锁：`/opt/minitv-release/release.lock`。GitHub Actions 专用 Runner 和本机 Workbench 发布均由 `release.py` 自动获取此锁，服务器在锁内分配全局版本并保存 `/opt/minitv-release/records/`。因此不同机器和 clone 也不会并行发布或重复分配版本。
+- CI 的 Git 工作区可被清理，发布记录仍保留在服务器，并作为 Actions artifacts 保存。`release.py status` 合并显示本机与服务器最近记录；不要手工清理服务器锁或版本记录。
 
 ## 3. 发布记录（Git 版本管理）
 

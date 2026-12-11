@@ -50,7 +50,8 @@ print('Release authority installed; historical versions preserved')
     print(call("exec", "-c", "python3 - <<'PY'\n" + initialize + "\nPY")["stdout"], flush=True)
     authority = ReleaseAuthority(60, {"target": "ci-bootstrap"}, token=os.environ["MINITV_RELEASE_TOKEN"])
     authority.acquire(os.environ["MINITV_RELEASE_VERSION"], fixed=True)
-    print(call("exec", "-c", "python3 /opt/minitv-release/test_release_authority.py", "--timeout", "60")["stdout"], flush=True)
+    checks = call("exec", "-c", "python3 /opt/minitv-release/test_release_authority.py", "--timeout", "60")
+    print(checks["stdout"] + checks.get("stderr", ""), flush=True)
     if args.authorize_github:
         authorize = r'''
 import os,pathlib,subprocess,time
