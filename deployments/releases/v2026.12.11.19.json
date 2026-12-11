@@ -1,0 +1,24 @@
+{
+  "version": "v2026.12.11.19",
+  "target": "aliyun-test",
+  "status": "published",
+  "sha": "638b240313fcec7d342704205376e64bd32dc782",
+  "short_sha": "638b2403",
+  "command": [
+    "python",
+    "scripts/deploy_bunny_media.py",
+    "--skip-transcode-check"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-11T22:17:49+08:00",
+  "finished_at": "2026-12-11T22:19:18+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 26064,
+    "agent_session": "01a259e1-7d7a-7590-a8db-0a4d0173399e",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Activate Bunny configuration; HLS unverified because provider processing is pending",
+  "dirty": false
+}
