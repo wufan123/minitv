@@ -1,0 +1,77 @@
+name: Deploy develop to test
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minitv-test
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, linux, x64, minitv-test]
+    timeout-minutes: 45
+    env:
+      MINITV_DEPLOY_LOCAL: '1'
+      PYTHONUTF8: '1'
+      VITE_API_BASE: http://8.220.191.169:3001
+      VITE_DEMO_MODE: '1'
+      VITE_ROUTER_BASE: /admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Select the exact develop commit
+        run: |
+          git checkout -B develop "$GITHUB_SHA"
+          git config user.name 'MiniTV CI'
+          git config user.email 'minitv-ci@users.noreply.github.com'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            h5/package-lock.json
+            admin/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build H5 and admin
+        run: |
+          npm --prefix h5 ci
+          npm --prefix admin ci
+          npm --prefix h5 run build
+          npm --prefix admin run build
+      - name: Verify the shared release authority
+        run: python scripts/test_release_authority.py
+      - name: Check whether this is still the latest develop commit
+        id: latest
+        run: |
+          remote_head=$(git ls-remote origin refs/heads/develop | cut -f1)
+          if [ "$remote_head" = "$GITHUB_SHA" ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+            echo 'A newer develop commit exists; this run will not deploy.'
+          fi
+      - name: Deploy through the repository release entry point
+        if: steps.latest.outputs.deploy == 'true'
+        run: |
+          python scripts/release.py status
+          python scripts/release.py run --target aliyun-test --wait 3600 --note "GitHub Actions run $GITHUB_RUN_ID develop $GITHUB_SHA" -- python scripts/deploy_workbench_test.py
+      - name: Check release state
+        if: always()
+        run: python scripts/release.py status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-records-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deployments/releases/*.json
+          retention-days: 30
