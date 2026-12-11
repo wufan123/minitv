@@ -59,10 +59,14 @@ print(json.dumps({'media_variables':len(values),'backup':str(backup),'existing_d
         try:
             subprocess.run([sys.executable, str(ROOT / "scripts/deploy_workbench_test.py"), "--verify-via-workbench"], check=True)
             checks = r'''
-import base64,json,subprocess
+import base64,json,pathlib,subprocess,tempfile
 compose=['docker','compose','--env-file','/opt/minitv-test/.env','-f','/opt/minitv-test/current/deploy/test/compose.yml','exec','-T','api']
 subprocess.run(compose+['pytest','-q','tests/test_bunny_integration.py','tests/test_bunny_webhook.py','tests/test_demo_mode.py'],check=True)
-clip=subprocess.check_output(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=360x640:r=12','-t','5','-an','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])
+with tempfile.TemporaryDirectory(prefix='minitv-media-check-') as temporary:
+ sample=pathlib.Path(temporary)/'test.mp4'
+ subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=360x640:rate=12','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t','5','-c:v','libx264','-threads','1','-preset','ultrafast','-crf','30','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(sample)],check=True)
+ clip=sample.read_bytes()
+ print('Standard MP4 test bytes:',len(clip),flush=True)
 code=r"""
 import base64,hashlib,hmac,json,os,pathlib,tempfile,time,urllib.request,urllib.parse
 from app.modules.common import bunny
@@ -73,7 +77,7 @@ try:
   video_id=bunny.create_stream_video('[MiniTV integration check - temporary]')
   bunny.stream_upload(video_id,sample)
   print('Live Stream upload: OK',flush=True)
-  deadline=time.monotonic()+180
+  deadline=time.monotonic()+300
   previous=None
   manifest=None
   while time.monotonic()<deadline:
@@ -81,7 +85,7 @@ try:
    state=(remote.get('status'),remote.get('encodeProgress'),remote.get('availableResolutions'))
    if state!=previous:
     print('Transcode state:',json.dumps(state),flush=True);previous=state
-   if remote.get('status') in (3,4):
+   if remote.get('status') == 4:
     signed=bunny.sign_stream_playback(video_id)['url']
     status,headers,body=bunny._http('GET',signed)
     print('Signed manifest HTTP:',status,flush=True)
@@ -89,7 +93,7 @@ try:
      manifest=body.decode();break
    if remote.get('status')==5:raise RuntimeError('Live Stream encoding failed')
    time.sleep(5)
-  if manifest is None:raise RuntimeError('Live Stream manifest not ready within 180 seconds')
+  if manifest is None:raise RuntimeError('Live Stream manifest not ready within 300 seconds')
   print('Signed HLS manifest: OK',flush=True)
   lines=[line for line in manifest.splitlines() if line and not line.startswith('#')]
   if not lines:raise RuntimeError('Empty HLS manifest')
@@ -130,7 +134,7 @@ if result.returncode:
  print('Last verification error:',error if error.startswith('RuntimeError:') else error.partition(':')[0],flush=True)
  raise RuntimeError('Live media verification failed; see the last successful check above')
 '''
-            result = call("exec", "-c", "python3 - <<'PY'\n" + checks + "\nPY", "--timeout", "420")
+            result = call("exec", "-c", "python3 - <<'PY'\n" + checks + "\nPY", "--timeout", "540")
             print(result["stdout"], flush=True)
         except BaseException:
             restore = (

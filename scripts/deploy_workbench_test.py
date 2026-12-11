@@ -61,7 +61,12 @@ def call(*args: str, timeout: int = 1200) -> dict:
             if value and any(word in key for word in ("PASSWORD", "SECRET", "KEY", "DATABASE_URL", "REDIS_URL")):
                 output = output.replace(value, "[REDACTED]")
     if proc.returncode:
-        raise RuntimeError(output[-5000:])
+        try:
+            failure = json.loads(output)
+            detail = failure.get("stdout", "") + failure.get("stderr", "")
+        except (ValueError, AttributeError):
+            detail = output
+        raise RuntimeError(detail[-5000:] or "Workbench command failed without output")
     if args[0] == "upload":
         return {"uploaded": True}
     data = json.loads(proc.stdout)
