@@ -144,10 +144,17 @@ def main() -> None:
         stream = request(key, f"/pullzone/{stream['Id']}")
     if not stream.get("ZoneSecurityEnabled"):
         raise RuntimeError("Bunny did not enable video URL authentication")
+    # H5's same-origin referrer policy and native players omit cross-origin
+    # Referer headers. Signed URL authentication remains mandatory.
+    if stream.get("BlockNoneReferrer"):
+        request(key, f"/pullzone/{stream['Id']}", {"BlockNoneReferrer": False})
+        stream = request(key, f"/pullzone/{stream['Id']}")
     if not library.get("PlayerTokenAuthenticationEnabled"):
         if library.get("VideoCount", 0):
             raise RuntimeError("Existing videos: coordinate embed authentication before enabling it")
         request(key, f"/videolibrary/{library['Id']}", {"PlayerTokenAuthenticationEnabled": True})
+    if library.get("BlockNoneReferrer"):
+        request(key, f"/videolibrary/{library['Id']}", {"BlockNoneReferrer": False})
     if stream.get("ZoneSecurityIncludeHashRemoteIP"):
         raise RuntimeError("IP-bound tokens are incompatible with the current player signer")
     # Covers use permanent public URLs; global image token enforcement breaks them.

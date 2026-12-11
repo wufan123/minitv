@@ -62,7 +62,7 @@ print(json.dumps({'media_variables':len(values),'backup':str(backup),'existing_d
 import base64,json,subprocess
 compose=['docker','compose','--env-file','/opt/minitv-test/.env','-f','/opt/minitv-test/current/deploy/test/compose.yml','exec','-T','api']
 subprocess.run(compose+['pytest','-q','tests/test_bunny_integration.py','tests/test_bunny_webhook.py','tests/test_demo_mode.py'],check=True)
-clip=subprocess.check_output(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=120x216:r=12','-t','2','-an','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])
+clip=subprocess.check_output(['ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=360x640:r=12','-t','5','-an','-c:v','libx264','-threads','1','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])
 code=r"""
 import base64,hashlib,hmac,json,os,pathlib,tempfile,time,urllib.request,urllib.parse
 from app.modules.common import bunny
@@ -74,12 +74,17 @@ try:
   bunny.stream_upload(video_id,sample)
   print('Live Stream upload: OK',flush=True)
   deadline=time.monotonic()+180
+  previous=None
   manifest=None
   while time.monotonic()<deadline:
    remote=bunny.stream_video(video_id)
+   state=(remote.get('status'),remote.get('encodeProgress'),remote.get('availableResolutions'))
+   if state!=previous:
+    print('Transcode state:',json.dumps(state),flush=True);previous=state
    if remote.get('status') in (3,4):
     signed=bunny.sign_stream_playback(video_id)['url']
     status,headers,body=bunny._http('GET',signed)
+    print('Signed manifest HTTP:',status,flush=True)
     if status==200 and body.startswith(b'#EXTM3U'):
      manifest=body.decode();break
    if remote.get('status')==5:raise RuntimeError('Live Stream encoding failed')
@@ -121,6 +126,8 @@ result=subprocess.run(compose+['python','-'],input=code,text=True,capture_output
 print(result.stdout,flush=True)
 if result.returncode:
  # Suppress stack traces that could contain signed resource URLs.
+ error=result.stderr.splitlines()[-1] if result.stderr else 'unknown'
+ print('Last verification error:',error if error.startswith('RuntimeError:') else error.partition(':')[0],flush=True)
  raise RuntimeError('Live media verification failed; see the last successful check above')
 '''
             result = call("exec", "-c", "python3 - <<'PY'\n" + checks + "\nPY", "--timeout", "420")

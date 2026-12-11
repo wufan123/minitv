@@ -83,3 +83,5 @@ python scripts/release.py status
 显式演示环境中的 `demo-1-1` 等样片 ID 和旧的 32 位本地上传 ID 继续走原本的样片接口，新 Bunny UUID 走视频 CDN。生产环境不启用这一例外。
 
 目前公网入口为 HTTP，脚本不会配置 Bunny 的外部 Webhook；后台状态同步和轮询仍然可用。配置公网 HTTPS API 域名后，再将其 `/v1/bunny/callback` 注册到视频库。
+
+视频 CDN 使用签名 Token 保护，不依赖 Referer。当前 H5 的 `same-origin` 策略及原生播放器可能不发送跨域 Referer，因此配置脚本关闭 `BlockNoneReferrer`，同时保持视频 URL 和播放器 Token 鉴权开启。
