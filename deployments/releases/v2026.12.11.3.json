@@ -1,0 +1,24 @@
+{
+  "version": "v2026.12.11.3",
+  "target": "ci-bootstrap",
+  "status": "published",
+  "sha": "0234b11de0eb937d35bdf1ee6cc5012d5b864f71",
+  "short_sha": "0234b11d",
+  "command": [
+    "python",
+    "scripts/setup_github_runner.py",
+    "--authorize-github"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-11T13:55:00+08:00",
+  "finished_at": "2026-12-11T13:55:57+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 27264,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Initialize shared release authority and authorize GitHub CLI on cloud server",
+  "dirty": false
+}
