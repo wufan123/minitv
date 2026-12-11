@@ -32,6 +32,8 @@ load_env()
 app = FastAPI(title="MiniTV Local", version="0.0.0")
 
 _DEFAULT_ORIGINS = [
+    # Capacitor serves the packaged Android frontend from this local origin.
+    "https://localhost",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:5174",

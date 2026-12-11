@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
+import { App as NativeApp } from "@capacitor/app";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginSheet } from "./auth/LoginSheet";
 import { loadLocale, saveLocale, t, type Locale } from "./copy";
@@ -37,11 +39,23 @@ export function App() {
 }
 
 function AppShell() {
-  const { loginOpen, refresh } = useAuth();
+  const { loginOpen, closeLogin, refresh } = useAuth();
   const [locale, setLocale] = useState<Locale>(loadLocale);
   const [tab, setTab] = useState<Tab>("home");
   const [dramaId, setDramaId] = useState<number | null>(null);
   const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const listener = NativeApp.addListener("backButton", () => {
+      if (loginOpen) closeLogin();
+      else if (dramaId != null) setDramaId(null);
+      else if (searching) setSearching(false);
+      else if (tab !== "home") setTab("home");
+      else void NativeApp.exitApp();
+    });
+    return () => { void listener.then((handle) => handle.remove()); };
+  }, [loginOpen, closeLogin, dramaId, searching, tab]);
 
   // Stripe sends the browser back here after Checkout. Clean the flag out of the
   // URL and re-read /v1/me so the "Premium active" strip appears immediately.

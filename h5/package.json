@@ -10,15 +10,22 @@
     "verify:home": "node scripts/verify-home.mjs",
     "verify:auth": "node scripts/verify-auth.mjs",
     "verify:me": "node scripts/verify-me.mjs",
-    "verify:rewards": "node scripts/verify-rewards.mjs"
+    "verify:rewards": "node scripts/verify-rewards.mjs",
+    "android:sync": "cap sync android",
+    "android:build": "node scripts/build-android.mjs",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
     "hls.js": "^1.6.16",
     "mp4box": "^2.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.0",

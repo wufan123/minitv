@@ -17,7 +17,10 @@ def main() -> None:
     parser.add_argument("--authorize-github", action="store_true")
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--install-runner", action="store_true")
+    parser.add_argument("--github-token-file", type=Path, help="Temporary local CLI token for publishing a source bundle")
     args = parser.parse_args()
+    if args.github_token_file and (not args.bundle or args.install_runner):
+        parser.error("--github-token-file requires --bundle and cannot be combined with --install-runner")
     if not os.environ.get("MINITV_RELEASE_TOKEN") or not os.environ.get("MINITV_RELEASE_VERSION"):
         raise RuntimeError("Invoke this script only through scripts/release.py run --target ci-bootstrap")
     WORK.mkdir(parents=True, exist_ok=True)
@@ -73,20 +76,38 @@ else:
 '''
         print(call("exec", "-c", "python3 - <<'PY'\n" + authorize + "\nPY", "--timeout", "240", timeout=260)["stdout"], flush=True)
     if args.bundle:
+        if args.github_token_file:
+            call("upload", str(args.github_token_file), "/var/tmp/minitv-ci-github-token.json", "--force")
         call("upload", str(args.bundle), "/var/tmp/minitv-ci-source.bundle", "--force")
         publish = r'''
-import pathlib,subprocess
+import json,pathlib,subprocess
+temporary_auth=USE_TEMPORARY_AUTH
+token_file=pathlib.Path('/var/tmp/minitv-ci-github-token.json')
+username=None
+if temporary_auth:
+ token_file.chmod(0o600)
+ token=json.loads(token_file.read_text())['token']
+ result=subprocess.run(['gh','auth','login','--hostname','github.com','--git-protocol','https','--with-token'],input=token+'\n',capture_output=True,text=True)
+ if result.returncode:
+  token_file.unlink(missing_ok=True)
+  raise RuntimeError('Temporary GitHub CLI authorization failed: '+result.stderr.replace(token,'[REDACTED]'))
+ username=subprocess.check_output(['gh','api','user','--jq','.login'],text=True).strip()
 base=pathlib.Path('/opt/minitv-ci/bootstrap-repo')
-if not base.exists():
- subprocess.run(['git','clone','--filter=blob:none','--no-checkout','https://github.com/wufan123/minitv.git',str(base)],check=True)
-subprocess.run(['gh','auth','setup-git'],check=True)
-subprocess.run(['git','fetch','origin','develop'],cwd=base,check=True)
-subprocess.run(['git','fetch','/var/tmp/minitv-ci-source.bundle','develop:refs/heads/minitv-bootstrap'],cwd=base,check=True)
-subprocess.run(['git','merge-base','--is-ancestor','origin/develop','minitv-bootstrap'],cwd=base,check=True)
-result=subprocess.run(['git','push','origin','minitv-bootstrap:develop'],cwd=base,capture_output=True,text=True)
-if result.returncode: raise RuntimeError('Fast-forward GitHub push failed: '+result.stderr)
-print('Published develop to GitHub')
-'''
+try:
+ if not base.exists():
+  subprocess.run(['git','clone','--filter=blob:none','--no-checkout','https://github.com/wufan123/minitv.git',str(base)],check=True)
+ subprocess.run(['gh','auth','setup-git'],check=True)
+ subprocess.run(['git','fetch','origin','develop'],cwd=base,check=True)
+ subprocess.run(['git','fetch','/var/tmp/minitv-ci-source.bundle','develop:refs/heads/minitv-bootstrap'],cwd=base,check=True)
+ subprocess.run(['git','merge-base','--is-ancestor','origin/develop','minitv-bootstrap'],cwd=base,check=True)
+ result=subprocess.run(['git','push','origin','minitv-bootstrap:develop'],cwd=base,capture_output=True,text=True)
+ if result.returncode: raise RuntimeError('Fast-forward GitHub push failed: '+result.stderr)
+ print('Published develop to GitHub')
+finally:
+ if temporary_auth:
+  subprocess.run(['gh','auth','logout','--hostname','github.com','--user',username],capture_output=True)
+  token_file.unlink(missing_ok=True)
+'''.replace('USE_TEMPORARY_AUTH', repr(bool(args.github_token_file)))
         print(call("exec", "-c", "python3 - <<'PY'\n" + publish + "\nPY", "--timeout", "300", timeout=320)["stdout"], flush=True)
     if args.install_runner:
         install = r'''

@@ -1,0 +1,23 @@
+# MiniTV Android 测试包
+
+现有 React H5 通过 Capacitor 7 打包，应用 ID 为 `com.minitv.app`。
+网页资源随 APK 安装，接口连接 `http://8.220.191.169:3001`。
+For You 继续使用 MediaSource / blob，并支持 Android 返回键回到首页。
+
+GitHub Actions 的 `Build Android APK` 在 develop 的 H5 或 Android 配置变更后
+自动构建，并使用 Android 35 模拟器验证首页、接口、视频播放和返回键。
+APK、摘要、截图和验证结果保存在 `MiniTV-test-apk` artifact 中。
+
+测试包使用稳定的调试签名，密钥保存在 GitHub Secret `ANDROID_DEBUG_KEYSTORE`。
+本机备份为忽略文件 `work/android/debug.keystore`，请保留以便后续测试包覆盖安装。
+此签名仅用于测试；应用商店发布应另设正式签名和 HTTPS 接口。
+
+本机安装 JDK 21 与 Android SDK 35，并设置 `JAVA_HOME` 和 `ANDROID_HOME` 后：
+
+```powershell
+npm --prefix h5 ci
+npm --prefix h5 run android:build
+```
+
+输出：`h5/android/app/build/outputs/apk/debug/app-debug.apk`。
+本机可通过 `npm --prefix h5 run android:open` 打开 Android Studio。
