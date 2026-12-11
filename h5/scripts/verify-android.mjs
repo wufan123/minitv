@@ -22,18 +22,26 @@ for (let attempt = 0; ; attempt++) {
   if (socket) {
     adb("forward", "tcp:9222", `localabstract:webview_devtools_remote_${pid}`);
     targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
-    if (targets.some((target) => target.type === "page" && target.webSocketDebuggerUrl)) break;
+    if (targets.some((target) => target.type === "page" && target.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(target.url))) break;
   }
   if (attempt >= 30) throw new Error("Android WebView debugging target did not appear");
   await sleep(1000);
 }
-const target = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
+const target = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(target.url));
+console.log(JSON.stringify({ debugTarget: target.url, title: target.title }));
 const socket = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { socket.addEventListener("open", resolve); socket.addEventListener("error", reject); });
 let nextId = 0;
 const pending = new Map();
+const events = [];
 socket.addEventListener("message", (event) => {
   const message = JSON.parse(event.data);
+  if (["Runtime.exceptionThrown", "Network.loadingFailed", "Network.responseReceived"].includes(message.method)) {
+    const value = message.params;
+    events.push(message.method === "Network.responseReceived" ? {
+      event: message.method, status: value.response.status, url: value.response.url.split("?")[0],
+    } : { event: message.method, details: value });
+  }
   const callback = pending.get(message.id);
   if (callback) { pending.delete(message.id); message.error ? callback.reject(new Error(message.error.message)) : callback.resolve(message.result); }
 });
@@ -46,12 +54,20 @@ const evaluate = async (expression) => {
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
   return result.result.value;
 };
+const command = (method) => new Promise((resolve, reject) => {
+  const id = ++nextId;
+  pending.set(id, { resolve, reject });
+  socket.send(JSON.stringify({ id, method }));
+});
+await command("Runtime.enable");
+await command("Network.enable");
 const waitFor = async (expression, timeout = 90000) => {
   const end = Date.now() + timeout;
   while (Date.now() < end) { if (await evaluate(expression)) return; await sleep(500); }
   throw new Error("Android WebView condition timed out: " + expression);
 };
 try {
+  console.log(JSON.stringify(await evaluate("({origin:location.origin,url:location.href,title:document.title,body:document.body.innerText.slice(0,600),ready:document.readyState})")));
   await waitFor("Boolean(document.querySelector('.home-page .headline'))");
   const native = await evaluate("({platform:window.Capacitor.getPlatform(),origin:location.origin,title:document.title})");
   assert.equal(native.platform, "android");
@@ -68,6 +84,14 @@ try {
   const result = { native, video, checks: ["installed APK starts", "test API accessible", "packaged frontend", "MediaSource/blob playback", "Android back button"] };
   writeFileSync("artifacts/android-verification.json", JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result));
+} catch (error) {
+  const diagnostic = await evaluate("({origin:location.origin,url:location.href,title:document.title,body:document.body.innerText.slice(0,2000),ready:document.readyState})");
+  diagnostic.api = await evaluate(`fetch(${JSON.stringify(api + "/health")},{signal:AbortSignal.timeout(15000)}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({error:String(e)}))`);
+  diagnostic.events = events.slice(-30);
+  writeFileSync("artifacts/android-failure.json", JSON.stringify(diagnostic, null, 2));
+  writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+  console.log(JSON.stringify(diagnostic));
+  throw error;
 } finally {
   socket.close();
 }
