@@ -1,0 +1,27 @@
+{
+  "version": "v2026.12.11.6",
+  "target": "ci-bootstrap",
+  "status": "published",
+  "sha": "ab06d136bdaa4ec33eaea414a058b9f2a6c479b7",
+  "short_sha": "ab06d136",
+  "command": [
+    "python",
+    "scripts/setup_github_runner.py",
+    "--bundle",
+    "work/android-source.bundle",
+    "--github-token-file",
+    "work/android/github-token.json"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-11T20:13:24+08:00",
+  "finished_at": "2026-12-11T20:14:08+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 17648,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Publish Capacitor Android APK build workflow and native-origin API support",
+  "dirty": false
+}
