@@ -49,6 +49,8 @@ export default defineConfig(({ mode }) => {
     },
   }],
   server: {
+    // The admin preview uses the same LAN hostname as the development site.
+    host: "0.0.0.0",
     port: 5175,
     proxy: {
       "/v1": { target, changeOrigin: true, secure: true },

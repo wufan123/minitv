@@ -16,6 +16,18 @@ import type { Banner, ChannelTab, ConfigPayload, DramaCard, HomeGroup, HomePaylo
 interface Props {
   locale: Locale;
   onOpen: (dramaId: number) => void;
+  preview?: HomePreviewData;
+}
+
+/** Operations drafts use the same rendering and limits as the live homepage. */
+export interface HomePreviewData extends HomePayload {
+  tabs: ChannelTab[];
+  activeCode?: string;
+  bannerIndex?: number;
+  loading?: boolean;
+  onTab?: (code: string) => void;
+  onBanner?: (index: number) => void;
+  onFloor?: (id: number) => void;
 }
 
 /**
@@ -50,10 +62,10 @@ function heroFromGroups(groups: HomeGroup[], locale: Locale): Banner[] {
   return [];
 }
 
-export function HomePage({ locale, onOpen }: Props) {
-  const [tabs, setTabs] = useState<ChannelTab[]>([]);
-  const [banners, setBanners] = useState<Banner[]>([]);
-  const [groups, setGroups] = useState<HomeGroup[]>([]);
+export function HomePage({ locale, onOpen, preview }: Props) {
+  const [loadedTabs, setTabs] = useState<ChannelTab[]>([]);
+  const [loadedBanners, setBanners] = useState<Banner[]>([]);
+  const [loadedGroups, setGroups] = useState<HomeGroup[]>([]);
   const [tabIndex, setTabIndex] = useState(0);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,7 +88,11 @@ export function HomePage({ locale, onOpen }: Props) {
       .finally(() => setLoading(false));
   };
 
-  useEffect(load, [locale]);
+  const isPreview = Boolean(preview);
+  useEffect(() => { if (!isPreview) load(); }, [locale, isPreview]);
+  const tabs = preview?.tabs ?? loadedTabs;
+  const banners = preview?.banners ?? loadedBanners;
+  const groups = preview?.groups ?? loadedGroups;
 
   if (group) {
     return (
@@ -90,12 +106,13 @@ export function HomePage({ locale, onOpen }: Props) {
     );
   }
 
-  if (loading) return <HomeSkeleton />;
-  if (error) return <div className="center"><button className="retry" onClick={load}>{t(locale, "retry")}</button></div>;
+  if (preview ? preview.loading : loading) return <HomeSkeleton />;
+  if (!preview && error) return <div className="center"><button className="retry" onClick={load}>{t(locale, "retry")}</button></div>;
 
   const shown = tabs.length > 0 ? tabs : [DEFAULT_TAB];
-  const tab = shown[tabIndex] ?? DEFAULT_TAB;
-  const discover = tab.locked || tabIndex === 0;
+  const selectedIndex = preview ? Math.max(0, shown.findIndex((item) => item.code === preview.activeCode)) : tabIndex;
+  const tab = shown[selectedIndex] ?? DEFAULT_TAB;
+  const discover = tab.locked || selectedIndex === 0;
   const bound = groups.find((item) => item.id === tab.group_id) ?? null;
   const hasContent = banners.length > 0 || groups.some((group) => group.dramas.length > 0);
   const hero = banners.length > 0 ? banners : heroFromGroups(groups, locale);
@@ -105,14 +122,14 @@ export function HomePage({ locale, onOpen }: Props) {
       <div className="channel-wrap">
         <div className="channel" role="tablist">
           {shown.map((item, index) => {
-            const active = index === tabIndex;
+            const active = index === selectedIndex;
             return (
               <button
                 key={item.code}
                 role="tab"
                 aria-selected={active}
                 className={active ? "channel-tab on" : "channel-tab"}
-                onClick={() => setTabIndex(index)}
+                onClick={() => preview ? preview.onTab?.(item.code) : setTabIndex(index)}
               >
                 <span>{locale === "zh" && item.title_zh ? item.title_zh : item.title_en}</span>
                 {active && <span className="channel-indicator" />}
@@ -124,7 +141,9 @@ export function HomePage({ locale, onOpen }: Props) {
       {!hasContent ? (
         <div className="center" style={{ height: "60vh" }}>{t(locale, "empty")}</div>
       ) : discover ? (
-        <Discover banners={hero} groups={groups} locale={locale} onOpen={onOpen} onMore={setGroup} />
+        <Discover banners={hero} groups={groups} locale={locale} onOpen={onOpen}
+          onMore={preview ? (group) => preview.onFloor?.(group.id) : setGroup}
+          bannerIndex={preview?.bannerIndex} onBanner={preview?.onBanner} onFloor={preview?.onFloor} />
       ) : bound ? (
         <PosterGrid dramas={bound.dramas} onOpen={onOpen} />
       ) : (
@@ -147,29 +166,39 @@ function HomeSkeleton() {
 }
 
 function Discover({
-  banners, groups, locale, onOpen, onMore,
+  banners, groups, locale, onOpen, onMore, bannerIndex, onBanner, onFloor,
 }: {
   banners: Banner[];
   groups: HomeGroup[];
   locale: Locale;
   onOpen: (id: number) => void;
   onMore: (group: HomeGroup) => void;
+  bannerIndex?: number;
+  onBanner?: (index: number) => void;
+  onFloor?: (id: number) => void;
 }) {
   const visible = groups.filter((group) => group.dramas.length > 0);
   if (banners.length === 0 && visible.length === 0) return <div className="center">{t(locale, "empty")}</div>;
   return (
     <>
-      {banners.length > 0 && <BannerCarousel banners={banners} locale={locale} onOpen={onOpen} />}
+      {banners.length > 0 && <BannerCarousel banners={banners} locale={locale} onOpen={onOpen} selectedIndex={bannerIndex} onIndex={onBanner} />}
       {visible.map((group) => (
-        <Floor key={group.id} group={group} locale={locale} onOpen={onOpen} onMore={() => onMore(group)} />
+        <Floor key={group.id} group={group} locale={locale} onOpen={onOpen} onMore={() => onMore(group)} onSelect={onFloor} />
       ))}
     </>
   );
 }
 
-function BannerCarousel({ banners, locale, onOpen }: { banners: Banner[]; locale: Locale; onOpen: (id: number) => void }) {
+function BannerCarousel({ banners, locale, onOpen, selectedIndex, onIndex }: {
+  banners: Banner[]; locale: Locale; onOpen: (id: number) => void;
+  selectedIndex?: number; onIndex?: (index: number) => void;
+}) {
   const [page, setPage] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const track = trackRef.current;
+    if (track && selectedIndex != null) track.scrollTo({ left: track.clientWidth * Math.min(selectedIndex, banners.length - 1) });
+  }, [selectedIndex, banners.length]);
   return (
     <div className="banner">
       <div
@@ -177,7 +206,9 @@ function BannerCarousel({ banners, locale, onOpen }: { banners: Banner[]; locale
         className="banner-track"
         onScroll={(event) => {
           const el = event.currentTarget;
-          setPage(Math.round(el.scrollLeft / el.clientWidth));
+          const index = Math.round(el.scrollLeft / el.clientWidth);
+          setPage(index);
+          onIndex?.(index);
         }}
       >
         {banners.map((banner, index) => (
@@ -252,18 +283,19 @@ function BannerCarousel({ banners, locale, onOpen }: { banners: Banner[]; locale
 }
 
 function Floor({
-  group, locale, onOpen, onMore,
+  group, locale, onOpen, onMore, onSelect,
 }: {
   group: HomeGroup;
   locale: Locale;
   onOpen: (id: number) => void;
   onMore: () => void;
+  onSelect?: (id: number) => void;
 }) {
   const style = group.style || "poster3";
   const limit = style === "rank" ? 3 : style === "grid2" ? 4 : 6;
   const isHot = group.name.toLowerCase().includes("hot") || group.name.includes("热");
   return (
-    <section className="floor-section">
+    <section className="floor-section" data-floor-id={group.id} onClickCapture={() => onSelect?.(group.id)}>
       <div className="floor-head">
         <span className="floor-bar" />
         <h3 className="floor-title">

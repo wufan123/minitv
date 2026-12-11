@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Button,
@@ -62,7 +62,7 @@ type BannerRow = {
   position: number;
 };
 
-type FloorDrama = { id: number; title: string; cover_url: string; position: number };
+type FloorDrama = { id: number; title: string; cover_url: string; position: number; position_in_group?: number; status?: string; play_count?: number };
 
 const STYLES: { value: FloorStyle; label: string; hint: string }[] = [
   { value: "poster3", label: "三列海报卡", hint: "竖版海报加角标，最强曝光位" },
@@ -77,8 +77,6 @@ const BADGES: { value: FloorBadge; label: string }[] = [
 
 const BANNER_LIMIT = 3;
 
-const DARK = "#100f0e";
-const DARK_CARD = "#1e1b19";
 const GOLD = "#e8b04b";
 
 const TAB_COLS = "20px minmax(0, 1fr) 148px 46px 24px";
@@ -158,11 +156,12 @@ export function HomeOpsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [tabRes, groupRes, bannerRes, dramaRes] = await Promise.all([
+      const [tabRes, groupRes, bannerRes, dramaRes, homeRes] = await Promise.all([
         api<{ items: TabRow[] }>("/admin/v1/tabs"),
         api<{ items: GroupRow[] }>("/admin/v1/groups"),
         api<{ items: BannerRow[] }>("/admin/v1/banners"),
         api<{ items: DramaHit[] }>("/admin/v1/dramas?status=published&page_size=100"),
+        api<{ groups: { dramas: { id: number; play_count?: number }[] }[] }>("/v1/home/groups"),
       ]);
       setTabs(tabRes.items);
       setGroups(groupRes.items.slice().sort((a, b) => a.position - b.position || a.id - b.id));
@@ -174,10 +173,13 @@ export function HomeOpsPage() {
           ? current
           : (groupRes.items.find((group) => group.status === "active")?.id ?? null)
       );
+      const plays = new Map(homeRes.groups.flatMap((group) => group.dramas.map((drama) => [drama.id, drama.play_count ?? 0] as const)));
       const members = await Promise.all(
         groupRes.items.map(async (group) => {
           const res = await api<{ items: FloorDrama[] }>(`/admin/v1/groups/${group.id}/dramas`);
-          return [group.id, res.items] as const;
+          return [group.id, res.items.filter((drama) => drama.status === "published").map((drama, index) => ({
+            ...drama, position: drama.position_in_group ?? drama.position ?? index, play_count: plays.get(drama.id) ?? 0,
+          }))] as const;
         })
       );
       setFloors(Object.fromEntries(members.map(([id, items]) => [id, items])));
@@ -194,7 +196,6 @@ export function HomeOpsPage() {
 
   const discover = tabs.find((tab) => tab.locked) ?? tabs[0];
   const previewTab = tabs.find((tab) => tab.id === activeTab) ?? discover;
-  const previewGroup = groups.find((group) => group.id === previewTab?.group_id);
   const discoverFloors = useMemo(() => groups.filter((group) => group.status === "active"), [groups]);
 
   const saveTabOrder = async (next: TabRow[]) => {
@@ -315,10 +316,6 @@ export function HomeOpsPage() {
     saveFloorOrder([...reorder(discoverFloors, from, to), ...rest]);
   };
 
-  const previewFloors = useMemo(() => {
-    if (previewTab && !previewTab.locked && previewGroup) return [previewGroup];
-    return discoverFloors;
-  }, [previewTab, previewGroup, discoverFloors]);
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(460px, 1fr) 300px", gap: 20, alignItems: "start" }}>
@@ -628,7 +625,7 @@ export function HomeOpsPage() {
         banners={banners}
         bannerIndex={bannerIndex}
         onBanner={setBannerIndex}
-        floors={previewFloors.map((group) => ({ ...group, dramas: floors[group.id] ?? [] }))}
+        floors={discoverFloors.map((group) => ({ ...group, dramas: floors[group.id] ?? [] }))}
         activeFloor={activeFloor}
         onFloor={setActiveFloor}
         loading={loading}
@@ -1029,18 +1026,7 @@ function BannerArt({ banner, height }: { banner: BannerRow; height: number }) {
   );
 }
 
-function PhonePreview({
-  tabs,
-  activeCode,
-  onTab,
-  banners,
-  bannerIndex,
-  onBanner,
-  floors,
-  activeFloor,
-  onFloor,
-  loading,
-}: {
+function PhonePreview({ tabs, activeCode, onTab, banners, bannerIndex, onBanner, floors, onFloor, loading }: {
   tabs: TabRow[];
   activeCode?: string;
   onTab: (code: string) => void;
@@ -1052,472 +1038,61 @@ function PhonePreview({
   onFloor: (id: number) => void;
   loading: boolean;
 }) {
-  const current = banners.length ? bannerIndex % banners.length : 0;
-  const banner = banners.length ? banners[current] : null;
-  const tab = tabs.find((item) => item.code === activeCode);
-  const isDiscover = !tab || tab.locked;
-
-  return (
-    <div style={{ position: "sticky", top: 16 }}>
-      <style>{".mtv-scroll::-webkit-scrollbar{width:0;height:0}"}</style>
-      <Typography.Text
-        type="secondary"
-        style={{ display: "block", textAlign: "center", marginBottom: 8, fontSize: 12 }}
-      >
-        实时预览 · {isDiscover ? "发现" : (tab?.title_zh || tab?.title_en || "频道")}
-      </Typography.Text>
-      <div
-        style={{
-          width: 268,
-          height: 556,
-          margin: "0 auto",
-          borderRadius: 34,
-          background: DARK,
-          padding: 10,
-          boxSizing: "border-box",
-          border: "1px solid rgba(0,0,0,0.16)",
-          boxShadow: "0 6px 20px rgba(0,0,0,0.12)",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div
-          style={{
-            flex: 1,
-            borderRadius: 26,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            background: DARK,
-          }}
-        >
-          {/* 状态栏 */}
-          <div
-            style={{
-              height: 26,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "0 14px",
-              fontSize: 10,
-              color: "#fff",
-              flex: "0 0 auto",
-            }}
-          >
-            <span style={{ fontWeight: 600 }}>9:41</span>
-            <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-              <SignalIcon />
-              <WifiIcon />
-              <BatteryIcon />
-            </span>
-          </div>
-
-          {/* 品牌 + 搜索 */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "2px 12px 8px", flex: "0 0 auto" }}>
-            <span
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: 6,
-                background: RED,
-                color: "#fff",
-                fontSize: 12,
-                fontWeight: 700,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flex: "0 0 auto",
-              }}
-            >
-              M
-            </span>
-            <span style={{ fontSize: 13, fontWeight: 600, color: "#fff", flex: "0 0 auto" }}>MiniTV</span>
-            <div
-              style={{
-                flex: 1,
-                height: 26,
-                borderRadius: 13,
-                background: "#2a1618",
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-                padding: "0 9px",
-                minWidth: 0,
-              }}
-            >
-              <SearchIcon />
-              <span
-                style={{
-                  fontSize: 10,
-                  color: "#b7aaa4",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                搜索你喜欢的短剧
-              </span>
-            </div>
-          </div>
-
-          {/* 频道 Tab */}
-          <div
-            style={{
-              display: "flex",
-              gap: 14,
-              padding: "0 12px",
-              flex: "0 0 auto",
-              overflow: "hidden",
-              borderBottom: "1px solid #232020",
-            }}
-          >
-            {tabs.map((item) => {
-              const active = item.code === activeCode;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onTab(item.code)}
-                  style={{
-                    background: "none",
-                    border: 0,
-                    padding: "0 0 5px",
-                    fontSize: 11,
-                    cursor: "pointer",
-                    color: active ? "#fff" : GRAY,
-                    borderBottom: active ? "2px solid #fff" : "2px solid transparent",
-                    fontWeight: active ? 600 : 400,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {item.title_zh || item.title_en}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 内容区 */}
-          <div
-            className="mtv-scroll"
-            style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "10px 12px 8px", scrollbarWidth: "none" }}
-          >
-            {loading ? (
-              <div style={{ color: GRAY, fontSize: 11, textAlign: "center", marginTop: 60 }}>加载中…</div>
-            ) : null}
-
-            {!loading && banner ? (
-              <button
-                type="button"
-                onClick={() => onBanner((current + 1) % banners.length)}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  border: 0,
-                  padding: 0,
-                  background: "none",
-                  cursor: "pointer",
-                  position: "relative",
-                }}
-              >
-                <BannerArt banner={banner} height={120} />
-                <span
-                  style={{
-                    position: "absolute",
-                    right: 10,
-                    bottom: 8,
-                    display: "inline-flex",
-                    gap: 4,
-                    alignItems: "center",
-                  }}
-                >
-                  {banners.map((item, dot) => (
-                    <span
-                      key={item.id}
-                      style={{
-                        width: dot === current ? 12 : 4,
-                        height: 4,
-                        borderRadius: 2,
-                        background: dot === current ? "#fff" : "rgba(255,255,255,0.4)",
-                        transition: "width .15s ease",
-                      }}
-                    />
-                  ))}
-                </span>
-              </button>
-            ) : null}
-
-            {!loading && !banner ? (
-              <div
-                style={{
-                  border: "1px dashed #3a3633",
-                  borderRadius: 10,
-                  height: 90,
-                  color: GRAY,
-                  fontSize: 11,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                还没有 Banner
-              </div>
-            ) : null}
-
-            {!loading && isDiscover ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 2px 2px", fontSize: 11 }}>
-                <span
-                  style={{
-                    width: 15,
-                    height: 15,
-                    borderRadius: 4,
-                    background: RED,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 9,
-                    color: "#fff",
-                    fontWeight: 700,
-                  }}
-                >
-                  M
-                </span>
-                <span style={{ color: "#fff", fontWeight: 600 }}>MiniTV</span>
-                <span style={{ color: GRAY }}>独家</span>
-              </div>
-            ) : null}
-
-            {!loading
-              ? floors.map((floor) => (
-                  <button
-                    key={floor.id}
-                    type="button"
-                    onClick={() => onFloor(floor.id)}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      overflow: "hidden",
-                      border:
-                        activeFloor === floor.id ? "1px solid rgba(226,75,74,0.55)" : "1px solid transparent",
-                      borderRadius: 10,
-                      background: activeFloor === floor.id ? "rgba(226,75,74,0.10)" : "transparent",
-                      color: "#fff",
-                      textAlign: "left",
-                      padding: "10px 6px 12px",
-                      cursor: "pointer",
-                      transition: "background .15s ease, border-color .15s ease",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        marginBottom: 8,
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          minWidth: 0,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <span style={{ width: 3, height: 12, borderRadius: 2, background: RED, flex: "0 0 auto" }} />
-                        <span
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 600,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {floor.name}
-                        </span>
-                      </span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 2, color: GRAY, fontSize: 10 }}>
-                        更多
-                        <ChevronIcon />
-                      </span>
-                    </div>
-                    <FloorArt styleName={floor.style} dramas={floor.dramas} badge={floor.badge} />
-                  </button>
-                ))
-              : null}
-
-            {!loading && floors.length === 0 ? (
-              <div style={{ color: GRAY, fontSize: 11, textAlign: "center", marginTop: 60 }}>
-                这个频道还没有内容
-              </div>
-            ) : null}
-          </div>
-
-          {/* 底部导航 */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              borderTop: "1px solid #232020",
-              padding: "6px 0 8px",
-              fontSize: 9,
-              textAlign: "center",
-              flex: "0 0 auto",
-            }}
-          >
-            <NavItem label="首页" icon={<HomeIcon />} active />
-            <NavItem label="推荐" icon={<CompassIcon />} />
-            <NavItem label="奖励" icon={<GiftIcon />} />
-            <NavItem label="我" icon={<UserIcon />} />
-          </div>
-        </div>
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [locale, setLocale] = useState<"en" | "zh">("en");
+  const h5Url = useMemo(() => {
+    const configured = import.meta.env.VITE_H5_PREVIEW_URL;
+    if (configured) return new URL(configured, window.location.href);
+    if (import.meta.env.DEV) {
+      const url = new URL(window.location.origin);
+      url.port = "5175";
+      return url;
+    }
+    if (window.location.hostname.startsWith("admin.")) return new URL(window.location.origin.replace("://admin.", "://h5."));
+    return new URL(import.meta.env.VITE_API_BASE || window.location.origin);
+  }, []);
+  const frameUrl = new URL(h5Url.href);
+  frameUrl.searchParams.set("ops-preview", "1");
+  const shown = tabs.filter((tab) => tab.enabled).slice().sort((a, b) => a.position - b.position || a.id - b.id);
+  const tab = shown.find((tab) => tab.code === activeCode) ?? shown[0];
+  const isDiscover = !tab || tab.locked || tab.id === shown[0]?.id;
+  const draft = useMemo(() => ({
+    locale, loading, tabs: shown, activeCode: tab?.code, bannerIndex,
+    banners: banners.filter((banner) => banner.status === "online").slice().sort((a, b) => a.position - b.position || a.id - b.id)
+      .map((banner) => ({ ...banner, slot: "hero" })),
+    groups: floors.map((floor) => ({ ...floor, dramas: floor.dramas.slice().sort((a, b) => a.position - b.position) })),
+  }), [locale, loading, tabs, activeCode, bannerIndex, banners, floors]);
+  const sendDraft = useCallback(() => frame.current?.contentWindow?.postMessage({ type: "minitv-home-draft", draft }, frameUrl.origin), [draft, frameUrl.origin]);
+  useEffect(sendDraft, [sendDraft]);
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || event.origin !== frameUrl.origin) return;
+      const { type, value } = event.data ?? {};
+      if (type === "minitv-home-ready") sendDraft();
+      if (type === "minitv-home-tab" && shown.some((tab) => tab.code === value)) onTab(value);
+      if (type === "minitv-home-banner" && Number.isInteger(value)) onBanner(value);
+      if (type === "minitv-home-floor" && floors.some((floor) => floor.id === value)) onFloor(value);
+      if (type === "minitv-home-locale" && (value === "en" || value === "zh")) setLocale(value);
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [sendDraft, frameUrl.origin, tabs, floors, onTab, onBanner, onFloor]);
+  return <div style={{ position: "sticky", top: 16 }}>
+    <Space style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>实时预览 · {isDiscover ? "发现" : (tab?.title_zh || tab?.title_en || "频道")}</Typography.Text>
+      <Select size="small" value={locale} onChange={setLocale} options={[{ value: "en", label: "English" }, { value: "zh", label: "中文" }]} />
+    </Space>
+    <div style={{ width: 268, height: 554, margin: "0 auto", padding: 10, borderRadius: 34,
+      background: "#0c0a0b", border: "1px solid rgba(0,0,0,0.16)", boxShadow: "0 6px 20px rgba(0,0,0,0.12)" }}>
+      <div style={{ position: "relative", width: 246, height: 532, overflow: "hidden", borderRadius: 24 }}>
+        <iframe ref={frame} title="H5 首页实时预览" src={frameUrl.href} onLoad={sendDraft}
+          style={{ width: 390, height: 844, border: 0, transform: "scale(0.6307692308)", transformOrigin: "top left" }} />
       </div>
     </div>
-  );
+    <div style={{ textAlign: "center", marginTop: 8 }}><a href={h5Url.href} target="_blank" rel="noreferrer">打开实际 H5 首页</a></div>
+  </div>;
 }
 
-function NavItem({ label, icon, active }: { label: string; icon: React.ReactNode; active?: boolean }) {
-  return (
-    <span
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 2,
-        color: active ? RED : GRAY,
-        fontSize: 9,
-      }}
-    >
-      {icon}
-      {label}
-    </span>
-  );
-}
-
-function FloorArt({
-  styleName,
-  dramas,
-  badge,
-}: {
-  styleName: FloorStyle;
-  dramas: FloorDrama[];
-  badge: FloorBadge;
-}) {
-  if (dramas.length === 0) {
-    return (
-      <div
-        style={{
-          color: GRAY,
-          fontSize: 10,
-          border: "1px dashed #3a3633",
-          borderRadius: 8,
-          padding: "14px 0",
-          textAlign: "center",
-        }}
-      >
-        分组里还没有剧
-      </div>
-    );
-  }
-
-  if (styleName === "rank") {
-    return (
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
-        {dramas.slice(0, 3).map((drama, index) => (
-          <div
-            key={drama.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              background: DARK_CARD,
-              borderRadius: 8,
-              padding: "6px 8px",
-            }}
-          >
-            <span
-              style={{
-                color: index === 0 ? RED : index === 1 ? "#ef9f27" : GRAY,
-                fontSize: 12,
-                fontWeight: 700,
-                width: 14,
-                textAlign: "center",
-                fontStyle: "italic",
-              }}
-            >
-              {index + 1}
-            </span>
-            <Thumb url={drama.cover_url} width={38} height={54} radius={5} />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "#f2eeec",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {drama.title}
-              </div>
-              <div style={{ fontSize: 9, color: GRAY, marginTop: 3 }}>
-                {badge === "rank" ? `NO.${index + 1}` : "独家热播"}
-              </div>
-            </div>
-          </div>
-          ))}
-      </div>
-    );
-  }
-
-  const columns = styleName === "grid2" ? 2 : 3;
-  const wide = styleName === "grid2";
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 8 }}>
-      {dramas.slice(0, wide ? 4 : 3).map((drama, index) => {
-        const marketing = badge === "label" && index === 0;
-        return (
-          <div key={drama.id} style={{ minWidth: 0 }}>
-            <div style={{ position: "relative" }}>
-              <Thumb url={drama.cover_url} width="100%" ratio={wide ? "16 / 9" : "2 / 3"} radius={6} />
-              <span
-                style={{
-                  position: "absolute",
-                  left: 4,
-                  top: 4,
-                  background: marketing ? GOLD : RED,
-                  color: marketing ? "#412402" : "#fff",
-                  borderRadius: 3,
-                  fontSize: 9,
-                  lineHeight: 1.4,
-                  padding: "0 3px",
-                  fontWeight: marketing ? 600 : 400,
-                }}
-              >
-                {badge === "label" ? (marketing ? "首发" : "热播") : index + 1}
-              </span>
-            </div>
-            <div
-              style={{
-                fontSize: 10,
-                marginTop: 4,
-                color: "#d6cfcb",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {drama.title}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** 封面图：CDN 404 时退回占位卡片，而不是留一块灰底。 */
 function Thumb({
   url,
   width,
@@ -1670,96 +1245,12 @@ function AddFloorModal({
   );
 }
 
-function SignalIcon() {
-  return (
-    <svg width="14" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true">
-      <rect x="0" y="6.5" width="2.5" height="3.5" rx="0.8" fill="#fff" />
-      <rect x="4" y="4" width="2.5" height="6" rx="0.8" fill="#fff" />
-      <rect x="8" y="1.5" width="2.5" height="8.5" rx="0.8" fill="#fff" />
-    </svg>
-  );
-}
-
-function WifiIcon() {
-  return (
-    <svg width="11" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true">
-      <path d="M1 3.2a7.5 7.5 0 0 1 10 0" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M3.2 5.6a4.2 4.2 0 0 1 5.6 0" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="6" cy="8.4" r="1.1" fill="#fff" />
-    </svg>
-  );
-}
-
 function FilmIcon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <rect x="1.8" y="3" width="12.4" height="10" rx="1.6" stroke="currentColor" strokeWidth="1.2" />
       <path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="1.2" />
       <path d="M1.8 6.5h12.4M1.8 9.5h12.4" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  );
-}
-
-function BatteryIcon() {
-  return (
-    <svg width="20" height="10" viewBox="0 0 20 10" fill="none" aria-hidden="true">
-      <rect x="0.6" y="0.6" width="16" height="8.8" rx="2.2" stroke="#fff" strokeOpacity="0.5" />
-      <rect x="2.2" y="2.2" width="10" height="5.6" rx="1.2" fill="#fff" />
-      <path d="M18.2 3.6v2.8" stroke="#fff" strokeOpacity="0.5" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <circle cx="5" cy="5" r="3.6" stroke="#b7aaa4" strokeWidth="1.2" />
-      <path d="M7.8 7.8 10.5 10.5" stroke="#b7aaa4" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden="true">
-      <path d="m3 1.5 3 2.5-3 2.5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function HomeIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M2.5 7 8 2.5 13.5 7v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V7Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M6.4 14V9.6h3.2V14" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function CompassIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="5.8" stroke="currentColor" strokeWidth="1.2" />
-      <path d="m10.4 5.6-1.5 3.3-3.3 1.5 1.5-3.3 3.3-1.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function GiftIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2.2" y="6.2" width="11.6" height="8" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M2.2 6.2h11.6M8 6.2v8" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M8 6.2S7.2 2.5 5.6 3.2C4.4 3.7 5 6.2 8 6.2Zm0 0s.8-3.7 2.4-3c1.2.5.6 3-2.4 3Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function UserIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="5.6" r="2.6" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M3 14c0-2.8 2.2-4.4 5-4.4s5 1.6 5 4.4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }

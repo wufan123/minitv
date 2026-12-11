@@ -5,6 +5,7 @@ import { loadLocale, saveLocale, t, type Locale } from "./copy";
 import { IconForYou, IconHome, IconMe, IconRewards, IconSearch } from "./icons";
 import { ForYouPage } from "./pages/ForYouPage";
 import { HomePage } from "./pages/HomePage";
+import { HomePreview } from "./pages/HomePreview";
 import { MePage } from "./pages/MePage";
 import { PlayPage } from "./pages/PlayPage";
 import { RewardsPage } from "./pages/RewardsPage";
@@ -27,6 +28,7 @@ const TABS: TabItem[] = [
 ];
 
 export function App() {
+  if (new URLSearchParams(window.location.search).get("ops-preview") === "1") return <HomePreview />;
   return (
     <AuthProvider>
       <AppShell />
