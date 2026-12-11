@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.11.16",
+  "target": "aliyun-test",
+  "status": "failed",
+  "sha": "c29f0c2506b03ebdcf5f4a13394d04edfa4d7e40",
+  "short_sha": "c29f0c25",
+  "command": [
+    "python",
+    "scripts/deploy_bunny_media.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-11T21:58:35+08:00",
+  "finished_at": "2026-12-11T22:02:36+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 31308,
+    "agent_session": "01a259e1-7d7a-7590-a8db-0a4d0173399e",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Enable Bunny media on existing Manila API",
+  "dirty": false
+}
