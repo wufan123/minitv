@@ -1,0 +1,25 @@
+{
+  "version": "v2026.12.11.2",
+  "target": "aliyun-test",
+  "status": "published",
+  "sha": "52130e921d5cc8b1725ebea2864f91bb09112bc6",
+  "short_sha": "52130e92",
+  "command": [
+    "python",
+    "scripts/deploy_workbench_test.py",
+    "--media-dir",
+    "E:/360MoveData/Users/4399-PC/Desktop/AI图片"
+  ],
+  "exit_code": 0,
+  "started_at": "2026-12-11T11:05:07+08:00",
+  "finished_at": "2026-12-11T11:07:35+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 10180,
+    "agent_session": "01a26038-e745-7f41-b1d0-6493a88f37de",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Replace three supplied sample videos, enable default MP4 MediaSource/blob For You playback, and hide mobile banner thumbnails",
+  "dirty": false
+}
