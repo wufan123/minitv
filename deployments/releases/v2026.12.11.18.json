@@ -1,0 +1,23 @@
+{
+  "version": "v2026.12.11.18",
+  "target": "aliyun-test",
+  "status": "failed",
+  "sha": "ecfe70ece561f8994133dc65e122ef00742628f1",
+  "short_sha": "ecfe70ec",
+  "command": [
+    "python",
+    "scripts/deploy_bunny_media.py"
+  ],
+  "exit_code": 1,
+  "started_at": "2026-12-11T22:10:21+08:00",
+  "finished_at": "2026-12-11T22:15:22+08:00",
+  "operator": {
+    "user": "unknown",
+    "host": "DESKTOP-NCRCSNB",
+    "pid": 25096,
+    "agent_session": "01a259e1-7d7a-7590-a8db-0a4d0173399e",
+    "cwd": "E:\\web project\\minitv"
+  },
+  "note": "Verify standard MP4 and Bunny media on existing Manila API",
+  "dirty": false
+}
