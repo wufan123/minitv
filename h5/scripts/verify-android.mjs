@@ -4,7 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const api = process.env.VITE_API_BASE || "http://8.220.191.169:3001";
-const adb = (...args) => execFileSync("adb", args, { encoding: "utf8" }).trim();
+const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).trim();
+const screenshot = () => execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 16 * 1024 * 1024 });
 mkdirSync("artifacts", { recursive: true });
 for (let attempt = 0; ; attempt++) {
   const response = await fetch(api + "/v1/config", { method: "OPTIONS", headers: {
@@ -23,7 +24,7 @@ for (let attempt = 0; ; attempt++) {
     if (attempt >= 15) {
       const log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "chromium:E", "Capacitor:E");
       writeFileSync("artifacts/android-startup.log", log);
-      writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+      writeFileSync("artifacts/android-failure.png", screenshot());
       console.log(log.slice(-6000));
       throw new Error("Android activity stopped before WebView initialization");
     }
@@ -38,7 +39,7 @@ for (let attempt = 0; ; attempt++) {
   }
   if (attempt >= 30) {
     writeFileSync("artifacts/android-startup.log", adb("logcat", "-d", "-s", "AndroidRuntime:E", "chromium:E", "Capacitor:E"));
-    writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+    writeFileSync("artifacts/android-failure.png", screenshot());
     throw new Error("Android WebView debugging target did not appear: " + JSON.stringify(targets?.map(({url,title})=>({url,title}))));
   }
   await sleep(1000);
@@ -90,13 +91,13 @@ try {
   assert.equal(native.origin, "https://localhost");
   // Allow the Android compositor to paint the loaded page before screencap.
   await sleep(1500);
-  writeFileSync("artifacts/android-home.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+  writeFileSync("artifacts/android-home.png", screenshot());
   await evaluate("document.querySelector('.tabs [data-tab=foryou]').click()");
   await waitFor("Boolean(document.querySelector('.feed video')?.currentSrc.startsWith('blob:') && document.querySelector('.feed video').currentTime > 1)");
   const video = await evaluate("(()=>{const v=document.querySelector('.feed video');return {source:v.currentSrc.split(':')[0],time:v.currentTime,duration:v.duration,width:v.videoWidth,height:v.videoHeight,error:v.error?.code}})()");
   assert.equal(video.source, "blob");
   assert(video.time > 1 && video.width > 0 && !video.error);
-  writeFileSync("artifacts/android-feed.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+  writeFileSync("artifacts/android-feed.png", screenshot());
   adb("shell", "input", "keyevent", "4");
   await waitFor("Boolean(document.querySelector('.home-page'))", 15000);
   const result = { native, video, checks: ["installed APK starts", "test API accessible", "packaged frontend", "MediaSource/blob playback", "Android back button"] };
@@ -107,7 +108,7 @@ try {
   diagnostic.api = await evaluate(`fetch(${JSON.stringify(api + "/health")},{signal:AbortSignal.timeout(15000)}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({error:String(e)}))`);
   diagnostic.events = events.slice(-30);
   writeFileSync("artifacts/android-failure.json", JSON.stringify(diagnostic, null, 2));
-  writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+  writeFileSync("artifacts/android-failure.png", screenshot());
   console.log(JSON.stringify(diagnostic));
   throw error;
 } finally {
