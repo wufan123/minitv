@@ -67,14 +67,15 @@ jobs:
       - name: Verify the installed Android app
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           script: |
             adb install -r artifacts/MiniTV-test.apk
-            adb shell am start -n com.minitv.app/.MainActivity
+            adb shell dumpsys webviewupdate > artifacts/webview-provider.txt
+            adb shell am start -W -n com.minitv.app/.MainActivity
             node h5/scripts/verify-android.mjs
       - uses: actions/upload-artifact@v4
         if: always()

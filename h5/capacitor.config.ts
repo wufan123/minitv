@@ -14,6 +14,7 @@ const config: CapacitorConfig = {
     allowMixedContent: true,
     backgroundColor: "#0C0A0B",
     adjustMarginsForEdgeToEdge: "auto",
+    webContentsDebuggingEnabled: true,
   },
 };
 

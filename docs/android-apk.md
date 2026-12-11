@@ -5,7 +5,7 @@
 For You 继续使用 MediaSource / blob，并支持 Android 返回键回到首页。
 
 GitHub Actions 的 `Build Android APK` 在 develop 的 H5 或 Android 配置变更后
-自动构建，并使用 Android 35 模拟器验证首页、接口、视频播放和返回键。
+自动构建，并使用 Android 14（API 34）模拟器验证首页、接口、视频播放和返回键。
 APK、摘要、截图和验证结果保存在 `MiniTV-test-apk` artifact 中。
 
 测试包使用稳定的调试签名，密钥保存在 GitHub Secret `ANDROID_DEBUG_KEYSTORE`。

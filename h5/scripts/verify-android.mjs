@@ -17,14 +17,30 @@ for (let attempt = 0; ; attempt++) {
 }
 let targets;
 for (let attempt = 0; ; attempt++) {
-  const pid = adb("shell", "pidof", "com.minitv.app").split(" ")[0];
+  let pid;
+  try { pid = adb("shell", "pidof", "com.minitv.app").split(" ")[0]; }
+  catch {
+    if (attempt >= 15) {
+      const log = adb("logcat", "-d", "-s", "AndroidRuntime:E", "chromium:E", "Capacitor:E");
+      writeFileSync("artifacts/android-startup.log", log);
+      writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+      console.log(log.slice(-6000));
+      throw new Error("Android activity stopped before WebView initialization");
+    }
+    await sleep(1000);
+    continue;
+  }
   const socket = adb("shell", "cat", "/proc/net/unix").match(new RegExp(`@webview_devtools_remote_${pid}\\b`));
   if (socket) {
     adb("forward", "tcp:9222", `localabstract:webview_devtools_remote_${pid}`);
     targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
     if (targets.some((target) => target.type === "page" && target.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(target.url))) break;
   }
-  if (attempt >= 30) throw new Error("Android WebView debugging target did not appear");
+  if (attempt >= 30) {
+    writeFileSync("artifacts/android-startup.log", adb("logcat", "-d", "-s", "AndroidRuntime:E", "chromium:E", "Capacitor:E"));
+    writeFileSync("artifacts/android-failure.png", execFileSync("adb", ["exec-out", "screencap", "-p"]));
+    throw new Error("Android WebView debugging target did not appear: " + JSON.stringify(targets?.map(({url,title})=>({url,title}))));
+  }
   await sleep(1000);
 }
 const target = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(target.url));
