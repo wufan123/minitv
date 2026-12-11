@@ -78,14 +78,25 @@ const command = (method) => new Promise((resolve, reject) => {
 });
 await command("Runtime.enable");
 await command("Network.enable");
-const waitFor = async (expression, timeout = 90000) => {
+const waitFor = async (expression, timeout = 90000, recovery) => {
   const end = Date.now() + timeout;
-  while (Date.now() < end) { if (await evaluate(expression)) return; await sleep(500); }
+  let nextRecovery = Date.now();
+  while (Date.now() < end) {
+    if (await evaluate(expression)) return;
+    if (recovery && Date.now() >= nextRecovery) {
+      await evaluate(recovery);
+      nextRecovery = Date.now() + 5000;
+    }
+    await sleep(500);
+  }
   throw new Error("Android WebView condition timed out: " + expression);
 };
 try {
   console.log(JSON.stringify(await evaluate("({origin:location.origin,url:location.href,title:document.title,body:document.body.innerText.slice(0,600),ready:document.readyState})")));
-  await waitFor("Boolean(document.querySelector('.home-page .headline'))");
+  // A freshly booted emulator can lose its first requests while networking
+  // settles. Use the real retry button; loaded content is still required.
+  await waitFor("Boolean(document.querySelector('.home-page .headline'))", 90000,
+    "document.querySelector('.retry')?.click()");
   const native = await evaluate("({platform:window.Capacitor.getPlatform(),origin:location.origin,title:document.title})");
   assert.equal(native.platform, "android");
   assert.equal(native.origin, "https://localhost");
