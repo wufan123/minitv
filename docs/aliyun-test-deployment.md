@@ -15,6 +15,9 @@ Nginx 监听 3001；API 仅监听 `127.0.0.1:18111`。Docker Compose 项目
 测试环境启用现有 `APP_ENV=demo` / `DEMO_MODE=1`，提供体验账号、测试金币和
 三部自制样片。真实支付、邮件和视频转码服务需要另行配置。
 
+For You 对 MP4 使用 MediaSource / blob 播放，切换视频时取消下载并释放
+SourceBuffer 和 blob URL；HLS 继续使用现有播放器。无需设置 `VITE_FEED_MSE`。
+
 无域名时通过 HTTP + IP 访问。安全组仅为测试站点添加 TCP 3001 入站规则，
 数据库、Redis 和 API 不开放公网；测试页面返回 `X-Robots-Tag: noindex, nofollow`。
 
@@ -39,6 +42,12 @@ python scripts/release.py status
 依赖未安装时先分别执行 `npm --prefix h5 ci` 和 `npm --prefix admin ci`。
 所有上传、安装、切换都由 `release.py run` 在共享锁内执行。
 发布包仅包含已提交的后端和部署源码，以及本次构建的前端与独立测试配置。
+
+替换三个演示视频时，输入目录中应包含 `sample-1.mp4`、`sample-2.mp4`、
+`sample-3.mp4`。在上述 `release.py run` 命令的部署脚本参数后增加
+`--media-dir '输入目录'`，即可在同一个发布锁内替换视频。先校验上传摘要，
+再转换为 H.264/AAC 并把 MP4 元数据前置；原视频和数据库元数据保存在
+`/opt/minitv-test/media/backups/`。同时更新分集时长、尺寸和播放令牌代次。
 
 ## 运维
 

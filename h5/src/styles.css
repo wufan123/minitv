@@ -2191,6 +2191,7 @@ img { display: block; max-width: 100%; }
 
 /* ---- tablet and desktop layouts ---- */
 .desktop-header { display: none; }
+.banner-thumbnails { display: none; }
 .play-layout { height: 100%; min-height: 0; }
 .play-episode-panel { display: none; }
 

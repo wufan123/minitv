@@ -160,6 +160,7 @@ def open_test_port() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--media-dir", type=Path, help="Replace sample-1/2/3.mp4 from this directory")
     args = parser.parse_args()
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
     if branch != "develop":
@@ -177,6 +178,9 @@ def main() -> None:
     print("Installing test stack; remote log: /var/log/minitv-test-install.log", flush=True)
     result = call("exec", "-c", f"bash /var/tmp/minitv-test-install.sh /var/tmp/minitv-test.tar.gz {name}", "--timeout", "1800", timeout=1900)
     print(result.get("stdout", "")[-2500:], flush=True)
+    if args.media_dir:
+        from replace_workbench_test_media import replace_samples
+        replace_samples(args.media_dir)
     open_test_port()
     for attempt in range(5):
         try:

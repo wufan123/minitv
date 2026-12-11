@@ -25,7 +25,11 @@ with make_session_factory(get_engine())() as db:
         db.add(group)
         db.flush()
     for index, title in enumerate(titles, 1):
-        drama = db.scalar(select(Drama).where(Drama.title == title))
+        # Demo titles/covers may be edited in the admin; video IDs stay stable.
+        existing_drama_id = db.scalar(select(Episode.drama_id).where(
+            Episode.bunny_video_id.like(f"demo-{index}-%")).limit(1))
+        drama = db.get(Drama, existing_drama_id) if existing_drama_id else db.scalar(
+            select(Drama).where(Drama.title == title))
         if drama:
             continue
         drama = Drama(title=title, synopsis="用于验证播放、选集、金币解锁和后台管理的自制测试样片。不是正式短剧内容。",

@@ -85,7 +85,7 @@ export function EpisodeView({
           if (!cancelled && auth.allowed === false) setFailed(true);
           return;
         }
-        if (captureGestures && import.meta.env.VITE_FEED_MSE === "1" && !auth.url.includes(".m3u8")) {
+        if (captureGestures && !auth.url.includes(".m3u8")) {
           handle = attachMp4Mse(video, localMediaUrl(auth.url), () => {
             playbackFailed = true;
             if (!cancelled) setFailed(true);
