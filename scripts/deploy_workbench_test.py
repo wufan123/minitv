@@ -53,11 +53,12 @@ def call(*args: str, timeout: int = 1200) -> dict:
             break
         time.sleep(2)
     output = proc.stdout + proc.stderr
-    env = WORK / "test.env"
-    if env.exists():
-        for line in env.read_text().splitlines():
+    for env in (WORK / "test.env", ROOT / ".env"):
+        if not env.exists():
+            continue
+        for line in env.read_text(encoding="utf-8-sig").splitlines():
             key, _, value = line.partition("=")
-            if value and any(word in key for word in ("PASSWORD", "SECRET", "TOKEN_KEY", "DATABASE_URL", "REDIS_URL")):
+            if value and any(word in key for word in ("PASSWORD", "SECRET", "KEY", "DATABASE_URL", "REDIS_URL")):
                 output = output.replace(value, "[REDACTED]")
     if proc.returncode:
         raise RuntimeError(output[-5000:])
@@ -186,6 +187,7 @@ def open_test_port() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--verify-via-workbench", action="store_true", help="Verify the existing test listener from the server")
     parser.add_argument("--media-dir", type=Path, help="Replace sample-1/2/3.mp4 from this directory")
     args = parser.parse_args()
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
@@ -208,6 +210,20 @@ def main() -> None:
         from replace_workbench_test_media import replace_samples
         replace_samples(args.media_dir)
     open_test_port()
+    if args.verify_via_workbench:
+        code = (
+            "import json,urllib.request;"
+            "health=json.load(urllib.request.urlopen('http://127.0.0.1:3001/health',timeout=15));"
+            "version=json.load(urllib.request.urlopen('http://127.0.0.1:3001/test-version.json',timeout=15));"
+            "print(json.dumps({'health':health,'version':version}))"
+        )
+        result = call("exec", "-c", "python3 - <<'PY'\n" + code + "\nPY", "--timeout", "60")
+        served = json.loads(result["stdout"])
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        if served["health"].get("status") != "ok" or served["version"] != {"branch": "develop", "sha": sha}:
+            raise RuntimeError("Test endpoint does not serve the healthy deployed commit")
+        print(f"Test deployment verified via Workbench: {URL}", flush=True)
+        return
     for attempt in range(5):
         try:
             with urllib.request.urlopen(URL + "/health", timeout=15) as response:

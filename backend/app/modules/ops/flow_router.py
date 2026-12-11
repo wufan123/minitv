@@ -728,7 +728,7 @@ def sync_episode_status(episode_id: int, db: Session = Depends(get_db), user: Ad
 
     remote: dict | None = None
     source = "fake"
-    if bunny.live():
+    if bunny.uses_stream_video(episode.bunny_video_id):
         source = "bunny"
         if episode.status == "transcoding" or episode.duration_seconds == 0:
             try:

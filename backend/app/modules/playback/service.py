@@ -160,7 +160,8 @@ def authorize(
         }
 
     video_id = episode.bunny_video_id or str(episode.id)
-    if bunny.live():
+    real_media = bunny.uses_stream_video(video_id)
+    if real_media:
         signed = bunny.sign_stream_playback(video_id, ttl=TOKEN_TTL_SECONDS)
     else:
         video_path = f"{VIDEO_PREFIX}{video_id}/"
@@ -168,7 +169,7 @@ def authorize(
     renditions = renditions_for(episode.width or 0, episode.height or 0, member=member)
     subtitle = None
     if episode.subtitle_url:
-        if bunny.live():
+        if real_media:
             subtitle = bunny.sign_image_url(episode.subtitle_url, ttl=TOKEN_TTL_SECONDS)
         else:
             subtitle = sign_path(f"{IMAGE_PREFIX}subs/{episode.id}/", image_secret(), gen=0)

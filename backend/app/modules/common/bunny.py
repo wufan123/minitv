@@ -35,6 +35,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -58,6 +59,22 @@ def mode() -> str:
 def live() -> bool:
     """True when the gateways below should talk to the real Bunny APIs."""
     return mode() == "real"
+
+
+def uses_stream_video(video_id: str) -> bool:
+    """Keep explicitly enabled demo sample IDs local when real uploads are enabled."""
+    demo = os.environ.get("APP_ENV") == "demo" and os.environ.get("DEMO_MODE") == "1"
+    local_sample = re.fullmatch(r"demo-[1-3]-[1-3]|[0-9a-f]{32}", video_id)
+    return live() and not (demo and local_sample)
+
+
+def verify_stream_webhook(body: bytes, signature: str, version: str, algorithm: str) -> bool:
+    """Validate Bunny Stream v1 using the library's read-only API key."""
+    if version != "v1" or algorithm != "hmac-sha256":
+        return False
+    secret = _require("BUNNY_STREAM_READONLY_API_KEY")
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
 
 
 def _require(name: str) -> str:

@@ -147,6 +147,8 @@ def apply_callback(session: Session, *, body: bytes, signature: str, video_id: s
     episode = session.get(Episode, upload.episode_id)
     if episode is None:
         raise UploadRejected("episode missing")
+    if episode.bunny_video_id != video_id:
+        return {"ignored": True, "reason": "replaced video", "video_id": video_id}
     if upload.status == "completed":
         return {"status": episode.status, "replayed": True, "video_id": video_id}
 

@@ -21,9 +21,10 @@ from app.modules.billing.service import BillingError
 from app.modules.common.auth import optional_user as _optional_user
 from app.modules.common.auth import require_user as _require_user
 from app.modules.common.models import AuditLog
+from app.modules.common import bunny
 from app.modules.content import service as content
 from app.modules.content.models import Drama, Episode, Tag
-from app.modules.content.upload_service import UploadRejected, apply_callback
+from app.modules.content.upload_service import UploadRejected, apply_callback, sign_callback
 from app.modules.ops.config_models import (
     Banner,
     ChannelTab,
@@ -1033,10 +1034,28 @@ def drama_play(drama_id: int, user: User | None = Depends(_optional_user), db: S
 async def bunny_callback(request: Request, db: Session = Depends(get_db)):
     body = await request.body()
     signature = request.headers.get("X-Bunny-Signature", "")
+    if bunny.live():
+        try:
+            verified = bunny.verify_stream_webhook(
+                body,
+                request.headers.get("X-BunnyStream-Signature", ""),
+                request.headers.get("X-BunnyStream-Signature-Version", ""),
+                request.headers.get("X-BunnyStream-Signature-Algorithm", ""),
+            )
+        except bunny.BunnyError as exc:
+            raise HTTPException(status_code=503, detail="Bunny webhook is not configured") from exc
+        if not verified:
+            raise HTTPException(status_code=401, detail="bad signature")
+        # Preserve the shared state handler's internal signature contract.
+        signature = sign_callback(body)
     try:
         payload = json.loads(body)
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="json required") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="json object required")
+    if bunny.live() and str(payload.get("VideoLibraryId", "")) != os.environ.get("BUNNY_STREAM_LIBRARY_ID", "").strip():
+        raise HTTPException(status_code=400, detail="video library mismatch")
     # Accept our local shape ({"video_id", "status"}) and Bunny's native
     # webhook shape ({"VideoGuid", "Status": 0..5}) so a real Stream webhook
     # can point at this endpoint once the API is publicly reachable.
@@ -1045,9 +1064,11 @@ async def bunny_callback(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="video id required")
     raw_status = payload.get("status", payload.get("Status", "finished"))
     if isinstance(raw_status, int):
-        if raw_status < 4:  # created / uploaded / processing / transcoding
+        # 3 = encoding finished, 4 = a resolution is playable; 5/8 = failure.
+        # Upload progress and AI metadata events do not change readiness.
+        if raw_status not in {3, 4, 5, 8}:
             return {"ignored": True, "status": raw_status}
-        outcome = "failed" if raw_status >= 5 else "finished"
+        outcome = "failed" if raw_status in {5, 8} else "finished"
     else:
         outcome = "failed" if str(raw_status).lower() in {"failed", "error"} else "finished"
     try:
