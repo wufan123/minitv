@@ -9,7 +9,8 @@ import time
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -68,6 +69,7 @@ from app.modules.ops.config_models import (
     Banner,
     ChannelTab,
     CopyEntry,
+    HomeAds,
     HotSearch,
     LegalPage,
     MarketingStat,
@@ -1521,6 +1523,40 @@ class BannerUpdateIn(BaseModel):
     position: int | None = None
     kicker: str | None = Field(default=None, max_length=80)
     headline: str | None = Field(default=None, max_length=80)
+
+
+class IconAd(BaseModel):
+    title: str = Field(min_length=1, max_length=24)
+    icon_url: HttpUrl
+    target_url: HttpUrl
+    enabled: bool = True
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def trim_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class HomeAdsIn(BaseModel):
+    enabled: bool
+    items: list[IconAd] = Field(max_length=40)
+
+
+@router.get("/home-ads")
+def get_home_ads(db: Session = Depends(get_db), user: AdminUser = Depends(require_content_writer)):
+    row = db.get(HomeAds, 1)
+    return {"enabled": row.enabled, "items": row.items} if row else {"enabled": True, "items": []}
+
+
+@router.put("/home-ads")
+def save_home_ads(body: HomeAdsIn, db: Session = Depends(get_db), user: AdminUser = Depends(require_content_writer)):
+    data = body.model_dump(mode="json")
+    db.execute(insert(HomeAds).values(id=1, **data).on_conflict_do_update(index_elements=["id"], set_=data))
+    db.add(AuditLog(actor_type="admin", actor_id=user.id, action="home_ads_update",
+                    target_type="home_ads", target_id=1,
+                    payload={"enabled": body.enabled, "count": len(body.items)}))
+    db.commit()
+    return data
 
 
 @router.get("/banners")

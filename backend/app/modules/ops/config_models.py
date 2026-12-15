@@ -53,6 +53,15 @@ class Banner(Base):
     headline: Mapped[str] = mapped_column(String(80), nullable=False, default="")
 
 
+class HomeAds(Base):
+    """One ordered list so editing and reordering publish together."""
+
+    __tablename__ = "home_ads"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    items: Mapped[list] = mapped_column(JSONB, nullable=False)
+
+
 class HotSearch(Base):
     __tablename__ = "hot_searches"
 

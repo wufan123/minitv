@@ -25,6 +25,8 @@ import {
 import { api, errorText } from "../api";
 import { DragRow, GRAY, Handle, LINE, RED, RED_SOFT, reorder, type DragVisual } from "./dragSort";
 
+import { HomeAdsEditor, type AdConfig } from "./HomeAdsEditor";
+
 type FloorStyle = "poster3" | "rank" | "grid2";
 type FloorBadge = "rank" | "label";
 
@@ -137,6 +139,7 @@ function MoveButtons({
 type DragKey = { kind: "tab" | "banner" | "floor"; id: number };
 
 export function HomeOpsPage() {
+  const [ads, setAds] = useState<AdConfig | null>(null);
   const [tabs, setTabs] = useState<TabRow[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [banners, setBanners] = useState<BannerRow[]>([]);
@@ -325,7 +328,7 @@ export function HomeOpsPage() {
             首页运营
           </Typography.Title>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            发现页固定在第一位，其余频道各自绑定一个分组；发现页下方按楼层挑选分组与展示样式，改动即时生效。
+            发现页固定在第一位，其余频道各自绑定一个分组；发现页下方按楼层挑选分组与展示样式，滚动广告需保存后生效。
           </Typography.Text>
         </div>
 
@@ -516,6 +519,8 @@ export function HomeOpsPage() {
           </div>
         </Card>
 
+        <HomeAdsEditor draft={ads} onChange={setAds} />
+
         <Card
           title="发现页楼层"
           size="small"
@@ -616,6 +621,7 @@ export function HomeOpsPage() {
       </Space>
 
       <PhonePreview
+        ads={ads}
         tabs={tabs}
         activeCode={previewTab?.code}
         onTab={(code) => {
@@ -1026,7 +1032,8 @@ function BannerArt({ banner, height }: { banner: BannerRow; height: number }) {
   );
 }
 
-function PhonePreview({ tabs, activeCode, onTab, banners, bannerIndex, onBanner, floors, onFloor, loading }: {
+function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBanner, floors, onFloor, loading }: {
+  ads: AdConfig | null;
   tabs: TabRow[];
   activeCode?: string;
   onTab: (code: string) => void;
@@ -1057,11 +1064,12 @@ function PhonePreview({ tabs, activeCode, onTab, banners, bannerIndex, onBanner,
   const tab = shown.find((tab) => tab.code === activeCode) ?? shown[0];
   const isDiscover = !tab || tab.locked || tab.id === shown[0]?.id;
   const draft = useMemo(() => ({
+    ads: ads?.enabled ? ads.items.filter((item) => item.enabled && item.title.trim() && /^https?:\/\//i.test(item.icon_url) && /^https?:\/\//i.test(item.target_url)) : [],
     locale, loading, tabs: shown, activeCode: tab?.code, bannerIndex,
     banners: banners.filter((banner) => banner.status === "online").slice().sort((a, b) => a.position - b.position || a.id - b.id)
       .map((banner) => ({ ...banner, slot: "hero" })),
     groups: floors.map((floor) => ({ ...floor, dramas: floor.dramas.slice().sort((a, b) => a.position - b.position) })),
-  }), [locale, loading, tabs, activeCode, bannerIndex, banners, floors]);
+  }), [ads, locale, loading, tabs, activeCode, bannerIndex, banners, floors]);
   const sendDraft = useCallback(() => frame.current?.contentWindow?.postMessage({ type: "minitv-home-draft", draft }, frameUrl.origin), [draft, frameUrl.origin]);
   useEffect(sendDraft, [sendDraft]);
   useEffect(() => {

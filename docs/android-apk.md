@@ -9,6 +9,12 @@ GitHub Actions 的 `Build Android APK` 在 develop 的 H5 或 Android 配置变�
 以及顶部状态栏和底部导航区域与页面深色背景一致。
 APK、摘要、截图和验证结果保存在 `MiniTV-test-apk` artifact 中。
 
+develop 验证成功后，马尼拉 Runner 通过 `release.py run --target android-test` 将签名包放入
+`/opt/minitv-test/media/android`。按构建号与 SHA-256 命名，校验 API 下载内容后原子替换
+`latest.json`，旧构建不能覆盖新版本。测试 API 的 `GET /v1/downloads/android` 返回版本、摘要和
+下载路径，固定入口为 `/v1/downloads/android/latest.apk`。首次发布前不显示按钮，原生端隐藏下载入口。
+此流程仅更新测试 H5 的 Android 下载，不替换官网正式客户端。
+
 测试包使用稳定的调试签名，密钥保存在 GitHub Secret `ANDROID_DEBUG_KEYSTORE`。
 本机备份为忽略文件 `work/android/debug.keystore`，请保留以便后续测试包覆盖安装。
 此签名仅用于测试；应用商店发布应另设正式签名和 HTTPS 接口。

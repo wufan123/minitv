@@ -23,6 +23,23 @@ def _ops(make, client):
     return _login(client, make.admin(role="ops").username)
 
 
+def test_home_ads_publish_in_order_with_visibility_and_url_validation(make, client):
+    headers = _ops(make, client)
+    endpoint = "/admin/v1/home-ads"
+    ads = [{"title": title, "icon_url": "https://example.org/i.png",
+            "target_url": "https://example.org/app", "enabled": title != "hidden"}
+           for title in ("B", "hidden", "A")]
+    body = {"enabled": True, "items": ads}
+    assert client.put(endpoint, json=body).status_code == 401
+    assert client.put(endpoint, json=body, headers=headers).status_code == 200
+    assert client.get(endpoint, headers=headers).json() == body
+    assert [ad["title"] for ad in client.get("/v1/home/groups").json()["ads"]] == ["B", "A"]
+    bad = {**ads[0], "target_url": "javascript:alert(1)"}
+    assert client.put(endpoint, json={**body, "items": [bad]}, headers=headers).status_code == 422
+    assert client.put(endpoint, json={**body, "enabled": False}, headers=headers).status_code == 200
+    assert client.get("/v1/home/groups").json()["ads"] == []
+
+
 def test_discover_stays_pinned_and_other_tabs_bind_a_group(make, client):
     headers = _ops(make, client)
     group = client.post("/admin/v1/groups", json={"name": "榜单", "position": 1}, headers=headers).json()["id"]

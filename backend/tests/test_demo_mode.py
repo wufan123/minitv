@@ -22,6 +22,32 @@ def test_demo_endpoints_are_disabled_outside_demo(monkeypatch):
         app.dependency_overrides.pop(get_db, None)
 
 
+def test_android_download_only_serves_published_packages(monkeypatch, tmp_path):
+    import json
+
+    monkeypatch.setenv("APP_ENV", "demo")
+    monkeypatch.setenv("DEMO_MODE", "1")
+    monkeypatch.setenv("DEMO_MEDIA_DIR", str(tmp_path))
+    endpoint = "/v1/downloads/android"
+    with TestClient(app) as client:
+        assert client.get(endpoint).json() is None
+        assert client.get(endpoint + "/latest.apk").status_code == 404
+        folder = tmp_path / "android"
+        folder.mkdir()
+        name = "MiniTV-12-abcdef123456.apk"
+        (folder / name).write_bytes(b"test-package")
+        (folder / "latest.json").write_text(json.dumps({"filename": name}))
+        assert client.get(endpoint).json()["filename"] == name
+        assert client.get(endpoint + "/latest.json").status_code == 404
+        for file in (name, "latest.apk"):
+            response = client.get(endpoint + "/" + file)
+            assert response.content == b"test-package"
+            assert "attachment" in response.headers["content-disposition"]
+            assert response.headers["content-type"] == "application/vnd.android.package-archive"
+        monkeypatch.setenv("APP_ENV", "production")
+        assert client.get(endpoint + "/" + name).status_code == 404
+
+
 def test_demo_login_requires_a_valid_device(monkeypatch):
     monkeypatch.setenv("APP_ENV", "demo")
     monkeypatch.setenv("DEMO_MODE", "1")

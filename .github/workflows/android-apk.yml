@@ -5,6 +5,7 @@ on:
     branches: [develop]
     paths:
       - 'h5/**'
+      - 'scripts/publish_test_apk.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -85,4 +86,37 @@ jobs:
         with:
           name: MiniTV-test-apk
           path: artifacts/
+          retention-days: 30
+
+  publish:
+    needs: apk
+    if: github.ref == 'refs/heads/develop'
+    runs-on: [self-hosted, linux, x64, minitv-test]
+    timeout-minutes: 45
+    env:
+      MINITV_DEPLOY_LOCAL: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: MiniTV-test-apk
+          path: ${{ runner.temp }}/apk-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Publish verified APK through the shared release lock
+        run: |
+          git config user.name 'MiniTV CI'
+          git config user.email 'minitv-ci@users.noreply.github.com'
+          python3 scripts/release.py status
+          python3 scripts/release.py run --target android-test --wait 2400 --note "Android build $GITHUB_RUN_NUMBER run $GITHUB_RUN_ID" -- python3 scripts/publish_test_apk.py "$RUNNER_TEMP/apk-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Check release state
+        if: always()
+        run: python3 scripts/release.py status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-release-records-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deployments/releases/*.json
           retention-days: 30

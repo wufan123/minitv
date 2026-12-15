@@ -29,6 +29,7 @@ from app.modules.ops.config_models import (
     Banner,
     ChannelTab,
     CopyEntry,
+    HomeAds,
     HotSearch,
     LegalPage,
     MarketingStat,
@@ -1137,7 +1138,9 @@ def home_groups(db: Session = Depends(get_db)):
                 "headline": banner.headline or ("" if drama is None else drama.title),
             }
         )
-    return {"groups": payload, "banners": banner_payload}
+    row = db.get(HomeAds, 1)
+    ads = [item for item in row.items if item["enabled"]] if row and row.enabled else []
+    return {"groups": payload, "banners": banner_payload, "ads": ads}
 
 
 @router.get("/me/history")

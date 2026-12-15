@@ -31,6 +31,36 @@ def require_demo() -> None:
         raise HTTPException(404, "not found")
 
 
+def _apk_dir() -> Path:
+    return Path(os.environ.get("DEMO_MEDIA_DIR", "/media")) / "android"
+
+
+@router.get("/v1/downloads/android", dependencies=[Depends(require_demo)])
+def android_info():
+    from fastapi.responses import JSONResponse
+
+    manifest = _apk_dir() / "latest.json"
+    data = json.loads(manifest.read_text()) if manifest.is_file() else None
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@router.api_route("/v1/downloads/android/{filename}", methods=["GET", "HEAD"], dependencies=[Depends(require_demo)])
+def android_apk(filename: str) -> FileResponse:
+    latest = filename == "latest.apk"
+    if latest:
+        manifest = _apk_dir() / "latest.json"
+        if not manifest.is_file():
+            raise HTTPException(404, "no APK yet")
+        filename = json.loads(manifest.read_text())["filename"]
+    if not re.fullmatch(r"MiniTV-[0-9]+-[a-f0-9]{12}\.apk", filename):
+        raise HTTPException(404, "invalid APK name")
+    path = _apk_dir() / filename
+    if not path.is_file():
+        raise HTTPException(404, "APK not found")
+    return FileResponse(path, filename=filename, media_type="application/vnd.android.package-archive",
+                        headers={"Cache-Control": "no-store" if latest else "public, max-age=31536000, immutable"})
+
+
 @router.post("/v1/auth/demo", dependencies=[Depends(require_demo)])
 def demo_login(request: Request, db: Session = Depends(get_db)) -> dict:
     device = request.headers.get("X-Device-Id", "")

@@ -161,6 +161,10 @@ python scripts/release.py status
 
 ## 5. 故障定位、交付与文档维护
 
+首页运营的滚动广告在 Banner 下方，编辑草稿后需单独保存，使用 `/admin/v1/home-ads`；
+公开首页 `/v1/home/groups` 仅返回启用的广告。测试 APK 的自动发布、版本清单及固定下载地址见
+[Android 测试包](android-apk.md)，核验时比较下载文件 SHA-256 和清单，并检查 android-test 发布记录。
+
 | 现象 | 优先核实 |
 |---|---|
 | 首屏接口 404 | dist 中实际 API 地址、shell 覆盖、目标环境；R2 没有 Vite 开发代理 |

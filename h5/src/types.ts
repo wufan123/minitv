@@ -26,7 +26,14 @@ export interface Banner {
   headline: string;
 }
 
+export interface HomeAd {
+  title: string;
+  icon_url: string;
+  target_url: string;
+}
+
 export interface HomePayload {
+  ads?: HomeAd[];
   groups: HomeGroup[];
   banners: Banner[];
 }

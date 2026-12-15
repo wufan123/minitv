@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { HomeAds, AppDownload } from "./HomePromotions";
 import { getJson } from "../api";
 import type { Locale } from "../copy";
 import { t, floorName } from "../copy";
@@ -11,7 +12,7 @@ import {
   IconPlaySmall,
   IconSparkle,
 } from "../icons";
-import type { Banner, ChannelTab, ConfigPayload, DramaCard, HomeGroup, HomePayload } from "../types";
+import type { Banner, ChannelTab, ConfigPayload, DramaCard, HomeAd, HomeGroup, HomePayload } from "../types";
 
 interface Props {
   locale: Locale;
@@ -63,6 +64,7 @@ function heroFromGroups(groups: HomeGroup[], locale: Locale): Banner[] {
 }
 
 export function HomePage({ locale, onOpen, preview }: Props) {
+  const [loadedAds, setAds] = useState<HomeAd[]>([]);
   const [loadedTabs, setTabs] = useState<ChannelTab[]>([]);
   const [loadedBanners, setBanners] = useState<Banner[]>([]);
   const [loadedGroups, setGroups] = useState<HomeGroup[]>([]);
@@ -82,6 +84,7 @@ export function HomePage({ locale, onOpen, preview }: Props) {
         setTabs(config.tabs);
         setBanners(home.banners);
         setGroups(home.groups);
+        setAds(home.ads ?? []);
         setTabIndex((i) => (i >= config.tabs.length ? 0 : i));
       })
       .catch(() => setError(true))
@@ -92,6 +95,7 @@ export function HomePage({ locale, onOpen, preview }: Props) {
   useEffect(() => { if (!isPreview) load(); }, [locale, isPreview]);
   const tabs = preview?.tabs ?? loadedTabs;
   const banners = preview?.banners ?? loadedBanners;
+  const ads = preview?.ads ?? loadedAds;
   const groups = preview?.groups ?? loadedGroups;
 
   if (group) {
@@ -114,11 +118,12 @@ export function HomePage({ locale, onOpen, preview }: Props) {
   const tab = shown[selectedIndex] ?? DEFAULT_TAB;
   const discover = tab.locked || selectedIndex === 0;
   const bound = groups.find((item) => item.id === tab.group_id) ?? null;
-  const hasContent = banners.length > 0 || groups.some((group) => group.dramas.length > 0);
+  const hasContent = ads.length > 0 || banners.length > 0 || groups.some((group) => group.dramas.length > 0);
   const hero = banners.length > 0 ? banners : heroFromGroups(groups, locale);
 
   return (
     <div className="home-page">
+      <AppDownload locale={locale} preview={isPreview} />
       <div className="channel-wrap">
         <div className="channel" role="tablist">
           {shown.map((item, index) => {
@@ -141,7 +146,7 @@ export function HomePage({ locale, onOpen, preview }: Props) {
       {!hasContent ? (
         <div className="center" style={{ height: "60vh" }}>{t(locale, "empty")}</div>
       ) : discover ? (
-        <Discover banners={hero} groups={groups} locale={locale} onOpen={onOpen}
+        <Discover ads={ads} preview={isPreview} banners={hero} groups={groups} locale={locale} onOpen={onOpen}
           onMore={preview ? (group) => preview.onFloor?.(group.id) : setGroup}
           bannerIndex={preview?.bannerIndex} onBanner={preview?.onBanner} onFloor={preview?.onFloor} />
       ) : bound ? (
@@ -166,8 +171,10 @@ function HomeSkeleton() {
 }
 
 function Discover({
-  banners, groups, locale, onOpen, onMore, bannerIndex, onBanner, onFloor,
+  ads, preview, banners, groups, locale, onOpen, onMore, bannerIndex, onBanner, onFloor,
 }: {
+  ads: HomeAd[];
+  preview: boolean;
   banners: Banner[];
   groups: HomeGroup[];
   locale: Locale;
@@ -178,10 +185,11 @@ function Discover({
   onFloor?: (id: number) => void;
 }) {
   const visible = groups.filter((group) => group.dramas.length > 0);
-  if (banners.length === 0 && visible.length === 0) return <div className="center">{t(locale, "empty")}</div>;
+
   return (
     <>
       {banners.length > 0 && <BannerCarousel banners={banners} locale={locale} onOpen={onOpen} selectedIndex={bannerIndex} onIndex={onBanner} />}
+      <HomeAds items={ads} preview={preview} locale={locale} />
       {visible.map((group) => (
         <Floor key={group.id} group={group} locale={locale} onOpen={onOpen} onMore={() => onMore(group)} onSelect={onFloor} />
       ))}
