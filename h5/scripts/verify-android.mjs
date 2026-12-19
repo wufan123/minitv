@@ -46,36 +46,63 @@ for (let attempt = 0; ; attempt++) {
 }
 const target = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(target.url));
 console.log(JSON.stringify({ debugTarget: target.url, title: target.title }));
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.addEventListener("open", resolve); socket.addEventListener("error", reject); });
 let nextId = 0;
 const pending = new Map();
 const events = [];
-socket.addEventListener("message", (event) => {
-  const message = JSON.parse(event.data);
-  if (["Runtime.exceptionThrown", "Network.loadingFailed", "Network.responseReceived"].includes(message.method)) {
-    const value = message.params;
-    events.push(message.method === "Network.responseReceived" ? {
-      event: message.method, status: value.response.status, url: value.response.url.split("?")[0],
-    } : { event: message.method, details: value });
+let socket;
+const rejectAll = (reason) => {
+  for (const [id, callback] of pending) {
+    pending.delete(id);
+    callback.reject(new Error(reason));
   }
-  const callback = pending.get(message.id);
-  if (callback) { pending.delete(message.id); message.error ? callback.reject(new Error(message.error.message)) : callback.resolve(message.result); }
-});
-const evaluate = async (expression) => {
-  const id = ++nextId;
-  const result = await new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    socket.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
+};
+const openSocket = async () => {
+  const freshTargets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+  const fresh = freshTargets.find((item) => item.type === "page" && item.webSocketDebuggerUrl && /^https?:\/\/localhost/.test(item.url)) ?? target;
+  const ws = new WebSocket(fresh.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve, { once: true });
+    ws.addEventListener("error", () => reject(new Error("Android WebView DevTools socket failed to open")), { once: true });
   });
+  ws.addEventListener("close", (event) => rejectAll(`Android WebView DevTools socket closed (code=${event.code})`));
+  ws.addEventListener("error", () => rejectAll("Android WebView DevTools socket error"));
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (["Runtime.exceptionThrown", "Network.loadingFailed", "Network.responseReceived"].includes(message.method)) {
+      const value = message.params;
+      events.push(message.method === "Network.responseReceived" ? {
+        event: message.method, status: value.response.status, url: value.response.url.split("?")[0],
+      } : { event: message.method, details: value });
+    }
+    const callback = pending.get(message.id);
+    if (callback) { pending.delete(message.id); message.error ? callback.reject(new Error(message.error.message)) : callback.resolve(message.result); }
+  });
+  socket = ws;
+};
+const sendCdp = async (method, params) => {
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    await openSocket();
+  }
+  const id = ++nextId;
+  return await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`CDP ${method} timed out`));
+    }, 30000);
+    pending.set(id, {
+      resolve: (val) => { clearTimeout(timer); resolve(val); },
+      reject: (err) => { clearTimeout(timer); reject(err); },
+    });
+    socket.send(JSON.stringify(params ? { id, method, params } : { id, method }));
+  });
+};
+const evaluate = async (expression) => {
+  const result = await sendCdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
   return result.result.value;
 };
-const command = (method) => new Promise((resolve, reject) => {
-  const id = ++nextId;
-  pending.set(id, { resolve, reject });
-  socket.send(JSON.stringify({ id, method }));
-});
+const command = (method) => sendCdp(method);
+await openSocket();
 await command("Runtime.enable");
 await command("Network.enable");
 const waitFor = async (expression, timeout = 90000, recovery) => {
@@ -115,13 +142,17 @@ try {
   writeFileSync("artifacts/android-verification.json", JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result));
 } catch (error) {
-  const diagnostic = await evaluate("({origin:location.origin,url:location.href,title:document.title,body:document.body.innerText.slice(0,2000),ready:document.readyState})");
-  diagnostic.api = await evaluate(`fetch(${JSON.stringify(api + "/health")},{signal:AbortSignal.timeout(15000)}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({error:String(e)}))`);
-  diagnostic.events = events.slice(-30);
-  writeFileSync("artifacts/android-failure.json", JSON.stringify(diagnostic, null, 2));
+  try {
+    const diagnostic = await evaluate("({origin:location.origin,url:location.href,title:document.title,body:document.body.innerText.slice(0,2000),ready:document.readyState})");
+    diagnostic.api = await evaluate(`fetch(${JSON.stringify(api + "/health")},{signal:AbortSignal.timeout(15000)}).then(async r=>({status:r.status,body:await r.text()})).catch(e=>({error:String(e)}))`);
+    diagnostic.events = events.slice(-30);
+    writeFileSync("artifacts/android-failure.json", JSON.stringify(diagnostic, null, 2));
+    console.log(JSON.stringify(diagnostic));
+  } catch (diagError) {
+    console.log("Diagnostic collection failed:", String(diagError));
+  }
   writeFileSync("artifacts/android-failure.png", screenshot());
-  console.log(JSON.stringify(diagnostic));
   throw error;
 } finally {
-  socket.close();
+  socket?.close();
 }
