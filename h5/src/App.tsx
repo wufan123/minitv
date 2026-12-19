@@ -95,10 +95,11 @@ function AppShell() {
           className="desktop-brand"
           type="button"
           onClick={() => { setDramaId(null); setSearching(false); setTab("home"); }}
-          aria-label="MiniTV Home"
+          aria-label="18banana.tv Home"
         >
-          <span className="brand-m">M</span>
-          <span className="brand-rest">iniTV</span>
+          <img className="brand-logo" src="/brand-logo.png" alt="" aria-hidden="true" />
+          <span className="brand-18">18</span>
+          <span className="brand-rest">banana.tv</span>
         </button>
         <nav className="desktop-nav" aria-label="Primary navigation">
           {TABS.map((item) => {
@@ -130,8 +131,9 @@ function AppShell() {
         <header className="topbar">
           {searching ? null : tab === "home" ? (
             <div className="brand" role="heading" aria-level={1}>
-              <span className="brand-m">M</span>
-              <span className="brand-rest">iniTV</span>
+              <img className="brand-logo" src="/brand-logo.png" alt="" aria-hidden="true" />
+              <span className="brand-18">18</span>
+              <span className="brand-rest">banana.tv</span>
             </div>
           ) : (
             <h1>{t(locale, TABS.find((item) => item.id === tab)!.key)}</h1>

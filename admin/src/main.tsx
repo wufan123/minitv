@@ -10,7 +10,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConfigProvider
       locale={zhCN}
-      theme={{ token: { colorPrimary: "#E53B3E", borderRadius: 8 } }}
+      theme={{
+        token: { colorPrimary: "#eab308", borderRadius: 8 },
+        components: { Button: { primaryColor: "#141414" } },
+      }}
     >
       <BrowserRouter basename={import.meta.env.VITE_ROUTER_BASE || "/"}>
         <App />

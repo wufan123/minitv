@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.minitv.app",
-  appName: "MiniTV",
+  appName: "18banana.tv",
   webDir: "dist",
   server: {
     hostname: "localhost",
@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: true,
-    backgroundColor: "#0C0A0B",
+    backgroundColor: "#0A0A0A",
     adjustMarginsForEdgeToEdge: "auto",
     webContentsDebuggingEnabled: true,
   },

@@ -73,7 +73,28 @@ export default function Login() {
         background: "#0C0A0B",
       }}
     >
-      <Card title="MiniTV 管理后台登录" style={{ width: "100%", maxWidth: 360 }}>
+      <Card
+        title={
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <img
+              src="/brand-logo.png"
+              alt=""
+              style={{ width: 26, height: 26, borderRadius: 6, objectFit: "cover" }}
+            />
+            <span style={{ fontWeight: 800 }}>
+              <span style={{ color: "#ef233c" }}>18</span>
+              <span style={{ color: "#eab308" }}>banana.tv</span>
+            </span>
+            <span style={{ fontSize: 14, fontWeight: 600 }}>管理后台登录</span>
+          </div>
+        }
+        style={{
+          width: "100%",
+          maxWidth: 360,
+          borderColor: "rgba(250, 204, 21, 0.35)",
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.45)",
+        }}
+      >
         {hint && (
           <Alert
             type={LOGOUT_REASON === "account_disabled" ? "error" : "warning"}

@@ -289,9 +289,29 @@ export default function App() {
     <>
       {!(isDesktop && siderCollapsed) && (
         <div
-          style={{ color: "#E53B3E", fontSize: 18, fontWeight: 700, padding: "20px 16px 8px" }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 17,
+            fontWeight: 800,
+            padding: "18px 16px 12px",
+            background: "#0a0a0a",
+            borderBottom: "1px solid rgba(250, 204, 21, 0.22)",
+          }}
         >
-          {me?.role === "partner" ? "MiniTV 合作方" : "MiniTV 后台"}
+          <img
+            src="/brand-logo.png"
+            alt=""
+            style={{ width: 26, height: 26, borderRadius: 6, objectFit: "cover", flex: "none" }}
+          />
+          <span>
+            <span style={{ color: "#ef233c" }}>18</span>
+            <span style={{ color: "#facc15" }}>banana.tv</span>
+          </span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.6)" }}>
+            {me?.role === "partner" ? "合作方" : "后台"}
+          </span>
         </div>
       )}
       <Menu

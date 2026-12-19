@@ -7,8 +7,13 @@ import "./home-promotions.css";
 
 type Props = { locale: Locale; preview: boolean };
 
+const DISMISS_KEY = "minitv.app_download_dismissed";
+
 export function AppDownload({ locale, preview }: Props) {
   const [file, setFile] = useState("");
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
+  });
   useEffect(() => {
     if (Capacitor.isNativePlatform()) return;
     let active = true;
@@ -18,15 +23,42 @@ export function AppDownload({ locale, preview }: Props) {
       }).catch(() => {});
     return () => { active = false; };
   }, []);
-  if (!file) return null;
-  return <a className="app-download" download={file}
-    href={preview ? undefined : (import.meta.env.VITE_API_BASE || "") + "/v1/downloads/android/" + file}
-    title={locale === "zh" ? "下载 Android 安装包" : "Download Android APK"}>
-    <svg width="17" height="20" viewBox="0 0 20 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <rect x="3.5" y="1.5" width="13" height="21" rx="3"/><path d="M8 19h4M10 6v8m-3-3 3 3 3-3"/>
-    </svg>
-    {locale === "zh" ? "下载 APP" : "Get the app"}
-  </a>;
+  if (!file || dismissed) return null;
+  const href = preview ? undefined : (import.meta.env.VITE_API_BASE || "") + "/v1/downloads/android/" + file;
+  const close = () => {
+    setDismissed(true);
+    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch {}
+  };
+  return (
+    <div className="app-download" role="region" aria-label={locale === "zh" ? "下载 APP" : "Download APP"}>
+      <img className="app-download-icon" src="/brand-logo.png" alt="" aria-hidden="true" />
+      <span className="app-download-divider" aria-hidden="true" />
+      <div className="app-download-copy">
+        <strong className="app-download-title">
+          {locale === "zh" ? "下载 18banana.tv APP" : "Download 18banana.tv APP"}
+        </strong>
+        <span className="app-download-sub">
+          {locale === "zh" ? "更流畅观看 · 随时追剧" : "Smoother playback · Watch anytime"}
+        </span>
+      </div>
+      <a
+        className="app-download-cta"
+        download={file}
+        href={href}
+        title={locale === "zh" ? "下载 Android 安装包" : "Download Android APK"}
+      >
+        {locale === "zh" ? "立即下载" : "Download"}
+      </a>
+      <button
+        type="button"
+        className="app-download-close"
+        onClick={close}
+        aria-label={locale === "zh" ? "关闭下载提示" : "Dismiss download banner"}
+      >
+        ×
+      </button>
+    </div>
+  );
 }
 
 export function HomeAds({ items, preview, locale }: Props & { items: HomeAd[] }) {
