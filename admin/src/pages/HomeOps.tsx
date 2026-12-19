@@ -1073,7 +1073,7 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
   const tab = shown.find((tab) => tab.code === activeCode) ?? shown[0];
   const isDiscover = !tab || tab.locked || tab.id === shown[0]?.id;
   const draft = useMemo(() => ({
-    ads: ads?.enabled ? ads.items.filter((item) => item.enabled && item.title.trim() && /^https?:\/\//i.test(item.icon_url) && /^https?:\/\//i.test(item.target_url)) : [],
+    ads: ads?.enabled ? ads.items.filter((item) => item.enabled && (item.title.trim() || item.icon_url.trim())) : [],
     locale, loading, tabs: shown, activeCode: tab?.code, bannerIndex,
     banners: banners.filter((banner) => banner.status === "online").slice().sort((a, b) => a.position - b.position || a.id - b.id)
       .map((banner) => ({ ...banner, slot: "hero" })),

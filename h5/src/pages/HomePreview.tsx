@@ -33,7 +33,10 @@ export function HomePreview() {
       {locale === "zh" ? "功能演示 · 测试样片与测试金币 · 不产生真实付款" : "Demo · Sample videos and test coins · No real payments"}
     </div>}
     <header className="topbar">
-      <div className="brand" role="heading" aria-level={1}><span className="brand-m">M</span><span className="brand-rest">iniTV</span></div>
+      <div className="brand" role="heading" aria-level={1}>
+        <img className="brand-logo" src="/brand-logo.png" alt="" aria-hidden="true" />
+        <span className="brand-name">18banana.tv</span>
+      </div>
       <span style={{ flex: 1 }} />
       <button className="icon-btn" onClick={() => send("minitv-home-locale", locale === "zh" ? "en" : "zh")}>{locale === "zh" ? "EN" : "中"}</button>
       <button className="icon-btn search-btn" aria-label={t(locale, "search")}><IconSearch /></button>

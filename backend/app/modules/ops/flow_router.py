@@ -6,6 +6,7 @@ import logging
 import os
 import threading
 import time
+import uuid
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
@@ -1540,6 +1541,27 @@ class IconAd(BaseModel):
 class HomeAdsIn(BaseModel):
     enabled: bool
     items: list[IconAd] = Field(max_length=40)
+
+
+@router.post("/home-ads/icon")
+async def upload_home_ad_icon(
+    file: UploadFile = File(...),
+    user: AdminUser = Depends(require_content_writer),
+):
+    if not bunny.live():
+        raise HTTPException(status_code=503, detail="图片存储未配置，可先填写图标链接")
+    data = await file.read(COVER_MAX_BYTES + 1)
+    if not data or len(data) > COVER_MAX_BYTES:
+        raise HTTPException(status_code=422, detail="图标大小需在 1 字节到 5MB 之间")
+    ext = _sniff_cover_ext(data)
+    if ext is None:
+        raise HTTPException(status_code=422, detail="图标只支持 JPG、PNG、WebP")
+    remote_path = f"home-ads/icon-{uuid.uuid4().hex}.{ext}"
+    try:
+        bunny.storage_upload(remote_path, data, COVER_MIME[ext])
+    except bunny.BunnyError as exc:
+        raise HTTPException(status_code=502, detail=f"图标上传失败：{exc}") from exc
+    return {"icon_url": bunny.image_url(remote_path)}
 
 
 @router.get("/home-ads")
