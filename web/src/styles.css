@@ -123,14 +123,8 @@ summary:focus-visible {
   display: inline-flex;
   align-items: baseline;
   font-weight: 900;
-}
-
-.brand-18 {
-  color: var(--brand-red);
-}
-
-.brand-rest {
   color: var(--gold);
+  letter-spacing: -0.02em;
 }
 
 .site-nav {

@@ -35,7 +35,7 @@ export function AppDownload({ locale, preview }: Props) {
       <span className="app-download-divider" aria-hidden="true" />
       <div className="app-download-copy">
         <strong className="app-download-title">
-          {locale === "zh" ? "下载 18banana.tv APP" : "Download 18banana.tv APP"}
+          {locale === "zh" ? "下载 APP" : "Download APP"}
         </strong>
         <span className="app-download-sub">
           {locale === "zh" ? "更流畅观看 · 随时追剧" : "Smoother playback · Watch anytime"}

@@ -1048,15 +1048,24 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
   const frame = useRef<HTMLIFrameElement>(null);
   const [locale, setLocale] = useState<"en" | "zh">("en");
   const h5Url = useMemo(() => {
-    const configured = import.meta.env.VITE_H5_PREVIEW_URL;
-    if (configured) return new URL(configured, window.location.href);
+    const parse = (value?: string) => {
+      if (!value) return null;
+      try { return new URL(value, window.location.origin); } catch { return null; }
+    };
+    const configured = parse(import.meta.env.VITE_H5_PREVIEW_URL);
+    if (configured) return configured;
     if (import.meta.env.DEV) {
       const url = new URL(window.location.origin);
       url.port = "5175";
       return url;
     }
-    if (window.location.hostname.startsWith("admin.")) return new URL(window.location.origin.replace("://admin.", "://h5."));
-    return new URL(import.meta.env.VITE_API_BASE || window.location.origin);
+    if (window.location.hostname.startsWith("admin.")) {
+      const mapped = parse(window.location.origin.replace("://admin.", "://h5."));
+      if (mapped) return mapped;
+    }
+    const apiBase = parse(import.meta.env.VITE_API_BASE);
+    if (apiBase && apiBase.origin !== window.location.origin) return new URL("/", apiBase.origin);
+    return new URL("/", window.location.origin);
   }, []);
   const frameUrl = new URL(h5Url.href);
   frameUrl.searchParams.set("ops-preview", "1");

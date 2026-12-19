@@ -305,10 +305,7 @@ export default function App() {
             alt=""
             style={{ width: 26, height: 26, borderRadius: 6, objectFit: "cover", flex: "none" }}
           />
-          <span>
-            <span style={{ color: "#ef233c" }}>18</span>
-            <span style={{ color: "#facc15" }}>banana.tv</span>
-          </span>
+          <span style={{ color: "#facc15", letterSpacing: "-0.3px" }}>18banana.tv</span>
           <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.6)" }}>
             {me?.role === "partner" ? "合作方" : "后台"}
           </span>

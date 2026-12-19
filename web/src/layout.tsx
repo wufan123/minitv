@@ -23,10 +23,7 @@ export function SiteHeader() {
       <div className="shell header-inner">
         <a className="brand" href="#home">
           <img className="brand-mark" src="/brand/minitv-icon.png" alt="" aria-hidden="true" />
-          <span className="brand-text">
-            <span className="brand-18">18</span>
-            <span className="brand-rest">banana.tv</span>
-          </span>
+          <span className="brand-text">18banana.tv</span>
         </a>
         <nav className="site-nav" aria-label="Main">
           {nav.map((item) => (
@@ -61,10 +58,7 @@ export function SiteFooter() {
           <div className="footer-brand">
             <a className="brand" href="#home">
               <img className="brand-mark" src="/brand/minitv-icon.png" alt="" aria-hidden="true" />
-              <span className="brand-text">
-                <span className="brand-18">18</span>
-                <span className="brand-rest">banana.tv</span>
-              </span>
+              <span className="brand-text">18banana.tv</span>
             </a>
             <p>Vertical short dramas, built for the phone. Watch free episodes on the web, unlock everything in the app.</p>
           </div>

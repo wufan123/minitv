@@ -98,8 +98,7 @@ function AppShell() {
           aria-label="18banana.tv Home"
         >
           <img className="brand-logo" src="/brand-logo.png" alt="" aria-hidden="true" />
-          <span className="brand-18">18</span>
-          <span className="brand-rest">banana.tv</span>
+          <span className="brand-name">18banana.tv</span>
         </button>
         <nav className="desktop-nav" aria-label="Primary navigation">
           {TABS.map((item) => {
@@ -132,8 +131,7 @@ function AppShell() {
           {searching ? null : tab === "home" ? (
             <div className="brand" role="heading" aria-level={1}>
               <img className="brand-logo" src="/brand-logo.png" alt="" aria-hidden="true" />
-              <span className="brand-18">18</span>
-              <span className="brand-rest">banana.tv</span>
+              <span className="brand-name">18banana.tv</span>
             </div>
           ) : (
             <h1>{t(locale, TABS.find((item) => item.id === tab)!.key)}</h1>
