@@ -197,32 +197,8 @@ flowchart TD
 
 支付服务商、1080P 会员限制、年龄分级标准和 Download 按钮仍待产品确认。确认前只保留适配接口和字段，不新增技术组件。
 
-## 11. 客户端技术选型建议
+## 11. 客户端
 
-状态：建议修订为 Flutter，待确认。判断标准同时看复杂播放交互和 AI 协作。
+现行客户端是 React H5。Android 测试包用 Capacitor 打包，应用 ID 为 `com.minitv.app`。2026-12-20 起仓库不再包含独立 Flutter 工程。
 
-建议使用 Flutter 和 Dart，而不是 Swift 加 Kotlin，也不再优先 React Native。
-
-| 方案 | 复杂交互 | AI 友好度 | 原因 |
-|---|---|---|---|
-| Swift + Kotlin | 最好 | 低 | 播放器原生，但 19 个页面要写两遍 |
-| React Native + Expo | 足够 | 高 | TypeScript 语料最多，但竖滑、手势和播放器状态要频繁跨原生边界 |
-| Flutter | 更好 | 高，且更适合本项目 | 一套 Widget 和手势代码，播放仍由 AVPlayer / ExoPlayer 承担 |
-
-Flutter 的界面由自有渲染引擎绘制，竖滑切集、选集 Sheet、字幕和按钮叠加层可以在同一套代码里完成。React Native 的播放器仍是原生视图，复杂手势和页面状态同步更容易出现边界问题。播放解码两边都不应自研，Flutter 也调用 AVPlayer 和 ExoPlayer。
-
-AI 友好度上，React Native 的公开语料更多，但不代表对本项目更友好。Flutter 的 Widget 树、强类型和声明式界面更完整，AI 一次改动可以同时覆盖双端，也更容易通过类型和分析器检查。FastAPI 的 OpenAPI 仍可生成 Dart 客户端，类型联动不是 Flutter 的障碍。
-
-因此，MiniTV 这种以竖屏视频交互为核心的产品，Flutter 的综合优势大于 React Native。
-
-增加 TikTok 小程序后，这个结论不变。TikTok Minis 是 Web 应用，必须使用官方 VePlayer；App 使用 Bunny HLS 和原生播放器。两边不能共用播放器、播放凭证和竖滑交互实现。
-
-可以共用的是 FastAPI 业务规则、内容 ID、文案 key 和接口契约，不是页面框架。为了让 App 与 TikTok 页面使用同一种语言而改选 React Native，会牺牲 App 已确认更适合的复杂播放交互，但得不到真正的代码复用。TikTok 前端继续使用 React，App 继续使用 Flutter。
-
-AI 可维护的配套约束：
-
-1. 一个设计页面对应一个屏幕文件，不按人拆分后再合并。
-2. API 类型从 FastAPI 的 OpenAPI 生成，不手写重复模型。
-3. 文案只放语言包，不把英文字符串写进组件。
-4. 播放器接口固定为加载、播放、暂停、跳转、清晰度、字幕和释放；Token 刷新由 Dart 层处理，不把签名逻辑写进播放器插件。
-5. 每次 AI 改动必须通过类型检查和一条播放主路径测试。
+TikTok Minis 若单独做，仍是 Web 应用，正片必须使用官方 VePlayer，不与 H5 的 Bunny HLS 播放器混用。可以共用的是 FastAPI 业务规则、内容 ID、文案 key 和接口契约。

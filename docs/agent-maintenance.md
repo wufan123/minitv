@@ -22,7 +22,7 @@ git remote -v
 | 媒体、上传、转码 | [Bunny 配置](bunny-media-setup.md)、[媒体网关](../backend/app/modules/common/bunny.py) |
 | 会员、金币、支付 | [账务梳理](membership-coins-unlock.md)、[钱包服务](../backend/app/modules/wallet/service.py)、[支付服务](../backend/app/modules/billing/service.py) |
 | 后台权限、supplier | [员工账号](admin-staff-accounts-plan.md)、[supplier 角色](supplier-role-plan.md) |
-| APK / 独立 Flutter | [Android 测试包](android-apk.md)、[App 与 H5 对照](app-h5-feature-parity.md) |
+| APK | [Android 测试包](android-apk.md) |
 | 评论及异步审核 | [评论架构](comment-architecture.md)、[异步审核](comment-async-moderation.md) |
 | CLI | [命令参考](cli-reference.md) |
 

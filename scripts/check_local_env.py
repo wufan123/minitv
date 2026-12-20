@@ -5,8 +5,8 @@ Stage-0 checks always count toward the result: .env values, PostgreSQL,
 Redis, and the Python dependencies the app imports (run via the project
 virtualenv; the script re-executes itself inside `.venv` when needed).
 
-Flutter, the Android toolchain, and the iOS Simulator runtime are stage-8
-environment gates: they are reported separately and never fail stage 0.
+The Android toolchain and the iOS Simulator runtime are reported separately
+and never fail the stage-0 result.
 """
 
 from __future__ import annotations
@@ -58,19 +58,6 @@ def gate(name: str, ok: bool, detail: str) -> bool:
     return ok
 
 
-def find_flutter() -> str | None:
-    found = shutil.which("flutter")
-    if found:
-        return found
-    for candidate in (
-        Path("/opt/homebrew/share/flutter/bin/flutter"),
-        Path.home() / "development/flutter/bin/flutter",
-    ):
-        if candidate.exists():
-            return str(candidate)
-    return None
-
-
 def main() -> int:
     ensure_venv()
     load_env(ROOT / ".env")
@@ -111,16 +98,6 @@ def main() -> int:
 
     print("--- stage 8 environment gates (do not fail stage 0) ---")
     missing_gates: list[str] = []
-
-    flutter = find_flutter()
-    if flutter:
-        proc = subprocess.run([flutter, "--version"], capture_output=True, text=True)
-        first = (proc.stdout or proc.stderr).splitlines()
-        ok = gate("Flutter", proc.returncode == 0, first[0] if first else flutter)
-    else:
-        ok = gate("Flutter", False, "not installed - re-check before client stages (客户端阶段前再验)")
-    if not ok:
-        missing_gates.append("Flutter")
 
     android_home = os.environ.get("ANDROID_HOME", "")
     adb = android_home + "/platform-tools/adb"

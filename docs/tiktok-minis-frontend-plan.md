@@ -8,7 +8,7 @@
 
 ## 1. 规划结论
 
-TikTok 端不复用 Flutter App，也不按微信小程序的页面模型开发。它是运行在 TikTok WebView 中的 Web 应用，前端按标准 Web 工程规划。
+TikTok 端单独做 Web，不直接搬现有 H5 页面，也不按微信小程序的页面模型开发。它运行在 TikTok WebView 中，前端按标准 Web 工程规划。
 
 前端负责页面、路由、状态和交互。登录、授权、支付、广告和订阅通过 `window.TTMinis` 调用 TikTok 客户端。已审核短剧必须使用官方 VePlayer，禁止第三方播放器和 HTML `video`。
 
@@ -18,8 +18,8 @@ TikTok 端不复用 Flutter App，也不按微信小程序的页面模型开发�
 
 | 能力 | App | TikTok 小程序 |
 |---|---|---|
-| 技术 | Flutter | React + TypeScript Web |
-| 播放器 | AVPlayer / ExoPlayer | TikTok VePlayer |
+| 技术 | React H5，Android 包用 Capacitor | React + TypeScript Web |
+| 播放器 | H5 播放器（Bunny HLS） | TikTok VePlayer |
 | 正片来源 | Bunny Stream | 经 TikTok 审核后的 BytePlus 视频 |
 | 付费 | 金币与会员 | TikTok Beans，服务端建单 |
 | 页面 | 19 屏完整产品 | 先做短剧观看闭环 |
@@ -28,7 +28,7 @@ App 的 Bunny 播放链路不能直接嵌入 TikTok。TikTok 端要有独立的�
 
 ## 3. 前端工程
 
-建议使用 React、TypeScript 和 Vite。官方允许 React、Vue 或原生 H5；选择 React 是为了和 FastAPI OpenAPI 的类型生成配合，不表示复用 Flutter 页面。
+建议使用 React、TypeScript 和 Vite。官方允许 React、Vue 或原生 H5；选择 React 是为了和 FastAPI OpenAPI 的类型生成配合，不表示直接复用现有 H5 页面。
 
 工程约束：
 

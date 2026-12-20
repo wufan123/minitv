@@ -12,7 +12,7 @@
 | `backend/` | FastAPI、业务模块、Alembic 迁移、pytest |
 | `h5/` | React 移动 Web、Capacitor Android 测试包 |
 | `admin/` / `web/` | 管理后台 / 营销官网，分别构建 |
-| `app/` / `cli/` | 独立 Flutter 客户端 / Python CLI |
+| `cli/` | Python CLI |
 | `scripts/` / `deploy/` / `.github/workflows/` | 运维入口、部署配置、CI |
 | `docs/` / `deployments/releases/` | 专题文档与验收 / 脚本生成的发布记录 |
 
@@ -67,7 +67,7 @@
 - **运营预览**：后台首页预览复用实际 H5 首页组件和样式，保留草稿 `postMessage` 的 origin / source 校验；不要复制一套会与真实首页分叉的布局。
 - **权限与账务**：免费集、会员、金币权益和内容可见性由后端判断；保持后台 RBAC 与 supplier 数据边界。金币扣款、流水、权益和幂等记录保持事务一致、余额非负、按用户隔离幂等；会员权益放行时不得扣币。支付权益依赖验签后的服务端事件，不凭回跳页面开通。
 - **时间**：奖励业务日保持 `America/Los_Angeles`；发布版本日期为 `Asia/Shanghai`。不要用操作系统本地时间替代业务日。
-- **APK**：H5 测试包延续 Capacitor、`com.minitv.app` 和稳定测试签名；维护原生生命周期、返回键、页面安全区域与深色系统栏。Flutter 是独立客户端，不能当作现有 APK 的实现。商店正式发行单独验收签名、HTTPS 与生产配置。
+- **APK**：H5 测试包延续 Capacitor、`com.minitv.app` 和稳定测试签名；维护原生生命周期、返回键、页面安全区域与深色系统栏。商店正式发行单独验收签名、HTTPS 与生产配置。
 - **密钥**：密钥、账号密码、keystore 只放忽略路径或密钥服务；禁止写入前端 `VITE_*`、规则文档、截图和日志。媒体诊断不得持久化签名 URL 或令牌。
 
 ## 验证、状态与交付

@@ -20,9 +20,9 @@
 ### D1：基于现有 MiniTV 迭代，维护各端职责
 
 - **来源 / 日期**：C1，2026-12-08；C4，2026-12-11。
-- **决定**：复用现有 FastAPI 后端、React H5 和后台；营销站、H5、后台分别构建，Flutter 保持独立客户端。H5 APK 采用 Capacitor。
+- **决定**：复用现有 FastAPI 后端、React H5 和后台；营销站、H5、后台分别构建。H5 APK 采用 Capacitor。
 - **依据**：[README](../README.md)、[Capacitor 配置](../h5/capacitor.config.ts)、[Android 文档](android-apk.md)。
-- **状态 / 替代**：已采纳。早期从零开发、Flutter 重写 / WebView 外壳、TWA 是选型讨论，不是现有 APK 的实现要求；七种语言、投手后台等预算建议也不是已验收功能。
+- **状态 / 替代**：已采纳。2026-12-20 起仓库不再包含独立 Flutter 客户端，原 `app/` 已删除。早期从零开发、Flutter 重写、WebView 外壳、TWA 都不是现有 APK 的实现；七种语言、投手后台等预算建议也不是已验收功能。
 
 ### D2：开发远程与 develop 分支
 

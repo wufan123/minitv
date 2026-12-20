@@ -209,12 +209,11 @@ def auth_providers():
     origin does not need an H5 rebuild.
 
     Only the browser client is published here: the H5 build renders Google's
-    GIS button with it, and the Flutter app reuses it as Android's
-    `serverClientId`. iOS mints its own audience from the iOS client baked into
-    the app, which the backend accepts through `GOOGLE_CLIENT_IDS`.
+    GIS button with it. Additional audiences, if configured, are accepted
+    through `GOOGLE_CLIENT_IDS`.
 
-    Facebook serves its public App ID the same way: the H5 JavaScript SDK and
-    the native SDKs all need it, and it is not a secret.
+    Facebook serves its public App ID the same way: the H5 JavaScript SDK
+    needs it, and it is not a secret.
     """
     client_id = next(
         (

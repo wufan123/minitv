@@ -2,9 +2,9 @@
 
 <h1>MiniTV</h1>
 
-<p><strong>开源的短剧分发平台</strong> —— 内容方入驻上传、平台审核分发、分集解锁与结算，一套后端撑起官网 / H5 / App / 后台。</p>
+<p><strong>开源的短剧分发平台</strong> —— 内容方入驻上传、平台审核分发、分集解锁与结算，一套后端撑起官网 / H5 / 后台。</p>
 
-<p>React 18 · TypeScript · FastAPI · PostgreSQL · Redis · Flutter · Bunny Stream · Stripe</p>
+<p>React 18 · TypeScript · FastAPI · PostgreSQL · Redis · Bunny Stream · Stripe</p>
 
 </div>
 
@@ -102,7 +102,7 @@
 | 后端 | FastAPI · SQLAlchemy 2 · Alembic · psycopg3 · PyJWT |
 | 数据 | PostgreSQL 16 · Redis 7 |
 | 前端 | React 18 · TypeScript 5 · Vite 5 · Ant Design 5 |
-| App | Flutter（Dart SDK 3.13+，iOS / Android） |
+| 移动端 | React H5；Android 测试包用 Capacitor |
 | 媒体 | Bunny Stream（HLS 转码）· Bunny Storage + Optimizer（封面 / 字幕） |
 | 支付 | Stripe Checkout + Webhook |
 | 邮件 | Resend |
@@ -119,8 +119,7 @@
 │   └── tests/          pytest 用例（隔离库，跑前自动建表）
 ├── admin/              管理后台（React + Ant Design）
 ├── web/                官网营销站（React，含独立隐私政策页）
-├── h5/                 移动端 Web App（React）
-├── app/                Flutter App（iOS / Android）
+├── h5/                 移动端 Web App（React，Capacitor Android 测试包）
 ├── cli/                单文件 CLI（纯标准库，Python 3.8+）
 ├── scripts/            数据导入、发布、运维脚本
 ├── docs/               架构 / 运营 / 验收文档
@@ -135,7 +134,6 @@
 - Python **3.11+**
 - Node.js **18+**
 - Docker（跑本地 PostgreSQL / Redis）
-- 可选：Flutter 3.x（只在跑 App 时需要）
 
 ### 1. 拉代码并准备环境变量
 
@@ -222,20 +220,7 @@ cd backend
 python3 scripts/check_local_env.py
 ```
 
-检查 `.env`、PostgreSQL、Redis 与 Python 依赖；Flutter / Android / iOS 工具链单独报告，不影响后端启动。
-
-## 运行 App
-
-```bash
-cd app
-flutter pub get
-
-# iOS 模拟器（默认就连本机 API）
-flutter run
-
-# Android 模拟器 / 真机需要显式指定 API 地址
-flutter run --dart-define=API_BASE=http://10.0.2.2:18110
-```
+检查 `.env`、PostgreSQL、Redis 与 Python 依赖；Android / iOS 工具链单独报告，不影响后端启动。
 
 ## 命令行工具
 

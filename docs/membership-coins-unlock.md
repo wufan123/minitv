@@ -33,7 +33,7 @@
 | 全站剧集解锁（`Unlock all`） | `playback.authorize` 判定会员直接放行 | ✅ **真实生效**，覆盖所有已发布剧集（含后续新增集） |
 | 无广告（`No ads`） | 产品内没有任何广告位/广告 SDK | ⚠️ 无差异：所有人本来就无广告 |
 | 1080p（`1080p`） | 仅当环境变量 `MEMBER_ONLY_1080=true` 时，`renditions_for` 从提示列表移除 1080P；线上未设置 | ⚠️ **不生效**：非会员也能看 1080P；且 H5 清晰度菜单来自 HLS manifest（`hls.js levels`），根本不读 `renditions` |
-| 下载（`Download`，月卡） | 后端 / H5 / Flutter 均无下载代码 | ❌ 未实现 |
+| 下载（`Download`，月卡） | 后端与 H5 均无下载代码 | ❌ 未实现 |
 | 优先客服（`Priority support`，年卡） | 无任何实现 | ❌ 未实现 |
 
 补充：会员**不送金币**，会员期间金币也不消耗（解锁直接走会员优先分支）。
@@ -98,7 +98,7 @@ POST /v1/billing/checkout（需登录）
 | 注册 | `register` | 80 | 首次建号一次性（邮箱或 Google） | 自动发放 | 23 次，+1,840 |
 | 绑定邮箱 | `bind_email` | 30 | 首次绑定一次性 | **无接口，不可达** | 5 次 +150（历史 seed 数据） |
 | 绑定 Facebook | `bind_facebook` | 80 | 首次绑定一次性 | **无接口，不可达** | 4 次 +320（历史 seed 数据） |
-| 每日广告 | `ad` | 30 | 每天一次 | H5 无入口；Flutter 骨架页有一个裸按钮（`app/lib/screens/account.dart`） | 0 |
+| 每日广告 | `ad` | 30 | 每天一次 | H5 无入口 | 0 |
 | 点赞 5 部剧 | `like_5` | 20 | 每天，5 部**不同**剧 | H5 任务中心 | 0 |
 | 收藏 5 部剧 | `favorite_5` | 30 | 每天，5 部**不同**剧 | H5 任务中心 | 0 |
 | 看完 8 集 | `watch_8` | 50 | 每天，8 集**不同**剧集（`complete` 且 `position>0`） | H5 任务中心 | 0 |
@@ -121,7 +121,7 @@ POST /v1/billing/checkout（需登录）
 
 ### 2.4 可领取但拿不到的奖励
 
-`bind_provider()` 在 `account/service.py:510` 有实现，但**没有任何路由调用它**，所以「绑定邮箱 +30 / 绑定 Facebook +80」在当前产品里不可达。广告奖励是「接口在、H5 无入口」；Flutter 骨架的奖励页有一个未做状态反馈的裸按钮。
+`bind_provider()` 在 `account/service.py:510` 有实现，但**没有任何路由调用它**，所以「绑定邮箱 +30 / 绑定 Facebook +80」在当前产品里不可达。广告奖励是「接口在、H5 无入口」。
 
 ---
 
@@ -187,7 +187,6 @@ allowed  = free || member || unlocked
 
 - `entitlements` = **0 行**：从未发生过金币解锁。
 - H5 锁屏（`h5/src/pages/PlayPage.tsx:361`）只有 `🔒 Unlock this episode · 价格`，**没有解锁按钮，也没有开通会员按钮**；`PremiumSheet` 只挂在我页。
-- Flutter App 同样只展示价格（`app/lib/screens/detail.dart:390`），没有解锁动作。
 - 后台没有「手动授予单集权益」的接口，只能调币（`POST /admin/v1/users/{id}/coins`）。
 - 结论：**当前看锁定集的唯一现实路径是买会员**，金币在 C 端实际上没有消费场景。
 

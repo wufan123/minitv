@@ -182,7 +182,6 @@ block  + score >= block_threshold   → deleted
 | H5 弹层 | `h5/src/ui/CommentSheet.tsx` | ✅ 列表 + 发表 + 点赞 + 游标加载；`createPortal` 到 `#app`，z 11/12 盖住底栏 |
 | 播放/Feed 计数 | `items[].comment_count` | ✅ 均按集聚合，一条 group by |
 | 后台 | `admin/src/pages/StagePages.tsx` | ✅ 状态 Tab、搜索、剧名/集数/用户联表、自动判定原因、服务端分页 |
-| Flutter App | `foryou.dart:401` / `detail.dart:245` | ⏳ 仍跳详情页，待 App 侧接评论页 |
 
 ## 8. 安全与边界
 

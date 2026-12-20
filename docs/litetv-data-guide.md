@@ -365,7 +365,7 @@ cd backend && ../.venv/bin/python -m app.seed_users --count 40   # 建更多
 | 解锁 | `entitlements.created_at` 当天条数 |
 | 累计/待办 | 总用户、有效会员、已发布剧集与集数、待发布集数、待审评论、累计营收、累计播放 |
 
-客户端打点链路：`app/lib/screens/player_screen.dart` 在播放成功后 POST `/v1/playback/start`，
+客户端打点链路：`h5/src/player/EpisodeView.tsx` 在播放成功后 POST `/v1/playback/start`，
 每 15 秒 POST `/v1/playback/progress`，接近片尾 POST `/v1/playback/complete`；`start` 事件同时
 自增 `dramas.play_count`（后台剧集列表的「播放量」）。
 
