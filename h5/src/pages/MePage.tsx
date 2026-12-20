@@ -11,6 +11,13 @@ import {
   type CheckinResult,
 } from "../api";
 import { useAuth } from "../auth/AuthProvider";
+import {
+  checkAppUpdate,
+  getCurrentAppInfo,
+  isAndroidApp,
+  type AppUpdateInfo,
+  type CurrentAppInfo,
+} from "../appUpdate";
 import type { Locale } from "../copy";
 import { t } from "../copy";
 import {
@@ -36,6 +43,7 @@ import type {
 import { Sheet } from "../ui/Sheet";
 import { PremiumSheet } from "../ui/PremiumSheet";
 import { OrdersSheet } from "../ui/OrdersSheet";
+import { UpdateSheet } from "../ui/UpdateSheet";
 import { toast } from "../ui/toast";
 
 type MeTab = "history" | "favorites" | "likes";
@@ -929,6 +937,34 @@ function SettingsSheet({
   onClose: () => void;
   onSignOut: () => void;
 }) {
+  const nativeAndroid = isAndroidApp();
+  const [appInfo, setAppInfo] = useState<CurrentAppInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+
+  useEffect(() => {
+    if (!nativeAndroid) return;
+    let active = true;
+    getCurrentAppInfo()
+      .then((info) => { if (active) setAppInfo(info); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [nativeAndroid]);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const info = await checkAppUpdate();
+      if (info) setUpdateInfo(info);
+      else toast(t(locale, "update_latest"));
+    } catch {
+      toast(t(locale, "update_check_failed"));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
   return (
     <Sheet title={t(locale, "me_settings")} onClose={onClose} testId="settings-sheet">
       {signedIn && (
@@ -986,8 +1022,28 @@ function SettingsSheet({
         <div className="me-set-list">
           <div className="me-set-item">
             <span className="me-set-label">{t(locale, "me_set_version")}</span>
-            <span className="me-set-value">18banana.tv · H5</span>
+            <span className="me-set-value">
+              {appInfo ? `v${appInfo.version} (${appInfo.build})` : "18banana.tv · H5"}
+            </span>
           </div>
+          {nativeAndroid && (
+            <button
+              type="button"
+              className="me-set-item"
+              onClick={handleCheckUpdate}
+              disabled={checkingUpdate}
+              data-testid="settings-check-update"
+            >
+              <span className="me-set-label">
+                {checkingUpdate
+                  ? t(locale, "me_set_checking_update")
+                  : t(locale, "me_set_check_update")}
+              </span>
+              <span className="me-set-chev">
+                <IconChevronRight size={14} />
+              </span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -1000,6 +1056,9 @@ function SettingsSheet({
         >
           {t(locale, "sign_out")}
         </button>
+      )}
+      {updateInfo && (
+        <UpdateSheet locale={locale} update={updateInfo} onClose={() => setUpdateInfo(null)} />
       )}
     </Sheet>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as NativeApp } from "@capacitor/app";
+import { checkAppUpdate, isAndroidApp, type AppUpdateInfo } from "./appUpdate";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginSheet } from "./auth/LoginSheet";
 import { loadLocale, saveLocale, t, type Locale } from "./copy";
@@ -12,7 +13,10 @@ import { MePage } from "./pages/MePage";
 import { PlayPage } from "./pages/PlayPage";
 import { RewardsPage } from "./pages/RewardsPage";
 import { SearchPage } from "./pages/SearchPage";
+import { UpdateSheet } from "./ui/UpdateSheet";
 import { toast, ToastHost } from "./ui/toast";
+
+const UPDATE_DISMISSED_KEY = "minitv.update_dismissed_build";
 
 type Tab = "home" | "foryou" | "rewards" | "me";
 
@@ -44,18 +48,41 @@ function AppShell() {
   const [tab, setTab] = useState<Tab>("home");
   const [dramaId, setDramaId] = useState<number | null>(null);
   const [searching, setSearching] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+
+  const dismissUpdate = () => {
+    if (updateInfo) {
+      try { sessionStorage.setItem(UPDATE_DISMISSED_KEY, String(updateInfo.latestBuild)); } catch {}
+    }
+    setUpdateInfo(null);
+  };
+
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    let active = true;
+    checkAppUpdate()
+      .then((info) => {
+        if (!active || !info) return;
+        let dismissed = "";
+        try { dismissed = sessionStorage.getItem(UPDATE_DISMISSED_KEY) || ""; } catch {}
+        if (dismissed !== String(info.latestBuild)) setUpdateInfo(info);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const listener = NativeApp.addListener("backButton", () => {
-      if (loginOpen) closeLogin();
+      if (updateInfo) dismissUpdate();
+      else if (loginOpen) closeLogin();
       else if (dramaId != null) setDramaId(null);
       else if (searching) setSearching(false);
       else if (tab !== "home") setTab("home");
       else void NativeApp.exitApp();
     });
     return () => { void listener.then((handle) => handle.remove()); };
-  }, [loginOpen, closeLogin, dramaId, searching, tab]);
+  }, [updateInfo, loginOpen, closeLogin, dramaId, searching, tab]);
 
   // Stripe sends the browser back here after Checkout. Clean the flag out of the
   // URL and re-read /v1/me so the "Premium active" strip appears immediately.
@@ -187,6 +214,9 @@ function AppShell() {
         </nav>
       )}
       <LoginSheet locale={locale} />
+      {updateInfo && (
+        <UpdateSheet locale={locale} update={updateInfo} onClose={dismissUpdate} />
+      )}
       <ToastHost />
     </div>
   );
