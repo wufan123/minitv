@@ -51,6 +51,7 @@ export interface ChannelTab {
 }
 
 export interface ConfigPayload {
+  enabled_locales?: string[];
   tabs: ChannelTab[];
   copies: Record<string, string>;
 }

@@ -236,3 +236,16 @@ class Translation(Base):
         ),
         Index("ix_translations_entity_locale", "entity_type", "locale"),
     )
+
+
+class FeatureSwitch(Base):
+    """Single-row feature switch configuration (languages and future toggles)."""
+
+    __tablename__ = "feature_switches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    config: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

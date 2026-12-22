@@ -70,6 +70,7 @@ from app.modules.ops.config_models import (
     Banner,
     ChannelTab,
     CopyEntry,
+    FeatureSwitch,
     HomeAds,
     HotSearch,
     LegalPage,
@@ -2585,3 +2586,53 @@ def save_entity_translations(
         i18n.set_translations(db, entity_type, entity_id, field, values)
     db.commit()
     return get_entity_translations(entity_type, entity_id, db=db, user=user)
+
+
+def _switches_out(row: FeatureSwitch | None) -> dict:
+    raw = (row.config if row and isinstance(row.config, dict) else {}) or {}
+    raw_langs = raw.get("languages") if isinstance(raw.get("languages"), dict) else {}
+    languages = {loc: bool(raw_langs.get(loc, True)) for loc in i18n.SUPPORTED_LOCALES}
+    if not any(languages.values()):
+        languages["en"] = True
+    return {
+        "languages": languages,
+        "updated_at": row.updated_at.isoformat() if row and row.updated_at else None,
+    }
+
+
+class SwitchesIn(BaseModel):
+    languages: dict[str, bool]
+
+
+@router.get("/switches")
+def get_switches(db: Session = Depends(get_db), user: AdminUser = Depends(require_admin)):
+    return _switches_out(db.get(FeatureSwitch, 1))
+
+
+@router.put("/switches")
+def save_switches(body: SwitchesIn, db: Session = Depends(get_db), user: AdminUser = Depends(require_content_writer)):
+    languages = {loc: bool(body.languages.get(loc, True)) for loc in i18n.SUPPORTED_LOCALES}
+    if not any(languages.values()):
+        raise HTTPException(status_code=422, detail="至少需要开启一种语言")
+    row = db.get(FeatureSwitch, 1)
+    next_config = dict(row.config) if row and isinstance(row.config, dict) else {}
+    next_config["languages"] = languages
+    if row is None:
+        row = FeatureSwitch(id=1, config=next_config, updated_by=user.id)
+        db.add(row)
+    else:
+        row.config = next_config
+        row.updated_by = user.id
+    db.add(
+        AuditLog(
+            actor_type="admin",
+            actor_id=user.id,
+            action="feature_switches_update",
+            target_type="feature_switches",
+            target_id=1,
+            payload={"languages": languages},
+        )
+    )
+    db.commit()
+    db.refresh(row)
+    return _switches_out(row)

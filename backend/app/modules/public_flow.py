@@ -29,6 +29,7 @@ from app.modules.ops.config_models import (
     Banner,
     ChannelTab,
     CopyEntry,
+    FeatureSwitch,
     HomeAds,
     HotSearch,
     LegalPage,
@@ -533,8 +534,14 @@ def config(locale: str = "en", db: Session = Depends(get_db)):
             copies[row.key] = row.en
         else:
             copies[row.key] = resolved or row.en
+    sw_row = db.get(FeatureSwitch, 1)
+    sw_langs = (sw_row.config.get("languages") if sw_row and isinstance(sw_row.config, dict) else {}) or {}
+    enabled_locales = [code for code in i18n.SUPPORTED_LOCALES if bool(sw_langs.get(code, True))]
+    if not enabled_locales:
+        enabled_locales = ["en"]
     db.commit()
     return {
+        "enabled_locales": enabled_locales,
         "tabs": [
             {
                 "code": t.code,

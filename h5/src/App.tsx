@@ -4,7 +4,9 @@ import { App as NativeApp } from "@capacitor/app";
 import { checkAppUpdate, isAndroidApp, type AppUpdateInfo } from "./appUpdate";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginSheet } from "./auth/LoginSheet";
-import { loadLocale, saveLocale, t, type Locale } from "./copy";
+import { isLocale, LOCALES, loadLocale, saveLocale, t, type Locale } from "./copy";
+import { getJson } from "./api";
+import type { ConfigPayload } from "./types";
 import { IconForYou, IconHome, IconMe, IconRewards, IconSearch } from "./icons";
 import { ForYouPage } from "./pages/ForYouPage";
 import { HomePage } from "./pages/HomePage";
@@ -46,6 +48,7 @@ export function App() {
 function AppShell() {
   const { loginOpen, closeLogin, refresh } = useAuth();
   const [locale, setLocale] = useState<Locale>(loadLocale);
+  const [enabledLocales, setEnabledLocales] = useState<Locale[]>(() => LOCALES.map((item) => item.code));
   const [tab, setTab] = useState<Tab>("home");
   const [dramaId, setDramaId] = useState<number | null>(null);
   const [searching, setSearching] = useState(false);
@@ -57,6 +60,25 @@ function AppShell() {
     }
     setUpdateInfo(null);
   };
+
+  useEffect(() => {
+    let active = true;
+    getJson<ConfigPayload>("/v1/config")
+      .then((cfg) => {
+        if (!active || !Array.isArray(cfg?.enabled_locales)) return;
+        const allowed = cfg.enabled_locales.filter(isLocale);
+        if (allowed.length === 0) return;
+        setEnabledLocales(allowed);
+        setLocale((current) => {
+          if (allowed.includes(current)) return current;
+          const fallback: Locale = allowed.includes("en") ? "en" : allowed[0];
+          saveLocale(fallback);
+          return fallback;
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!isAndroidApp()) return;
@@ -147,7 +169,7 @@ function AppShell() {
             <IconSearch />
             <span>{t(locale, "search")}</span>
           </button>
-          <LocaleMenu locale={locale} onChange={changeLocale} variant="desktop" />
+          <LocaleMenu locale={locale} onChange={changeLocale} variant="desktop" enabledLocales={enabledLocales} />
         </div>
       </header>
       {!playing && tab !== "me" && (
@@ -161,7 +183,7 @@ function AppShell() {
             <h1>{t(locale, TABS.find((item) => item.id === tab)!.key)}</h1>
           )}
           <span style={{ flex: 1 }} />
-          <LocaleMenu locale={locale} onChange={changeLocale} variant="mobile" />
+          <LocaleMenu locale={locale} onChange={changeLocale} variant="mobile" enabledLocales={enabledLocales} />
           {!searching && (
             <button className="icon-btn search-btn" onClick={() => setSearching(true)} aria-label={t(locale, "search")}>
               <IconSearch />
@@ -184,7 +206,7 @@ function AppShell() {
         ) : tab === "foryou" ? (
           <ForYouPage locale={locale} onOpenDrama={setDramaId} />
         ) : tab === "me" ? (
-          <MePage locale={locale} onLocale={changeLocale} onOpen={setDramaId} />
+          <MePage locale={locale} enabledLocales={enabledLocales} onLocale={changeLocale} onOpen={setDramaId} />
         ) : (
           <RewardsPage locale={locale} onExplore={(target) => setTab(target)} />
         )}

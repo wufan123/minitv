@@ -35,6 +35,7 @@ import GroupsPage, { GroupDetailPage } from "./pages/Groups";
 import { HomeOpsPage } from "./pages/HomeOps";
 import Moderation from "./pages/Moderation";
 import Rewards from "./pages/Rewards";
+import Switches from "./pages/Switches";
 import Staff from "./pages/Staff";
 import ApiKeys from "./pages/ApiKeys";
 import Suppliers from "./pages/Suppliers";
@@ -79,6 +80,7 @@ const ITEMS: { key: string; label: string; roles?: string[] }[] = [
   { key: "/settlements", label: "结算单", roles: ["finance", "admin"] },
   { key: "/plans", label: "会员套餐", roles: ["finance", "admin"] },
   { key: "/tags", label: "标签库", roles: ["ops", "admin"] },
+  { key: "/switches", label: "开关配置", roles: ["ops", "admin"] },
   // 员工账号只对管理员开放：运营/财务看到入口也只会拿到 403。
   { key: "/staff", label: "账号管理", roles: ["admin"] },
   // 密钥签发是超管动作，与账号管理同级。
@@ -427,6 +429,7 @@ export default function App() {
               {/* <Route path="/ops" element={<OpsCenterPage />} /> */}
               <Route path="/home-ops" element={<HomeOpsPage />} />
               <Route path="/rewards" element={<Rewards />} />
+              <Route path="/switches" element={<Switches />} />
               <Route path="/comments" element={<CommentsPage />} />
               <Route path="/moderation" element={<Moderation />} />
               <Route path="/finance" element={<FinancePage />} />

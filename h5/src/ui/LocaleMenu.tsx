@@ -5,11 +5,15 @@ type Props = {
   locale: Locale;
   onChange: (next: Locale) => void;
   variant?: "mobile" | "desktop";
+  enabledLocales?: Locale[];
 };
 
-export function LocaleMenu({ locale, onChange, variant = "mobile" }: Props) {
+export function LocaleMenu({ locale, onChange, variant = "mobile", enabledLocales }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const options = enabledLocales && enabledLocales.length > 0
+    ? LOCALES.filter((item) => enabledLocales.includes(item.code))
+    : LOCALES;
 
   useEffect(() => {
     if (!open) return;
@@ -30,6 +34,7 @@ export function LocaleMenu({ locale, onChange, variant = "mobile" }: Props) {
   }, [open]);
 
   const triggerClass = variant === "desktop" ? "desktop-locale" : "icon-btn";
+  if (options.length <= 1) return null;
 
   return (
     <div className="locale-menu" ref={rootRef}>
@@ -45,7 +50,7 @@ export function LocaleMenu({ locale, onChange, variant = "mobile" }: Props) {
       </button>
       {open && (
         <div className="locale-dropdown" role="menu" aria-label={t(locale, "me_language")}>
-          {LOCALES.map((item) => {
+          {options.map((item) => {
             const active = item.code === locale;
             return (
               <button

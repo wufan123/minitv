@@ -65,10 +65,12 @@ function initialOf(value: string): string {
 
 export function MePage({
   locale,
+  enabledLocales,
   onLocale,
   onOpen,
 }: {
   locale: Locale;
+  enabledLocales?: Locale[];
   onLocale: (locale: Locale) => void;
   onOpen: (id: number) => void;
 }) {
@@ -468,6 +470,7 @@ export function MePage({
       {sheet === "settings" && (
         <SettingsSheet
           locale={locale}
+          enabledLocales={enabledLocales}
           signedIn={!guest}
           email={user?.email ?? null}
           onLocale={onLocale}
@@ -922,6 +925,7 @@ function MessagesSheet({
 
 function SettingsSheet({
   locale,
+  enabledLocales,
   signedIn,
   email,
   onLocale,
@@ -930,6 +934,7 @@ function SettingsSheet({
   onSignOut,
 }: {
   locale: Locale;
+  enabledLocales?: Locale[];
   signedIn: boolean;
   email: string | null;
   onLocale: (locale: Locale) => void;
@@ -998,7 +1003,10 @@ function SettingsSheet({
           <div className="me-set-item">
             <span className="me-set-label">{t(locale, "me_language")}</span>
             <div className="me-seg">
-              {LOCALES.map((item) => (
+              {(enabledLocales && enabledLocales.length > 0
+                ? LOCALES.filter((item) => enabledLocales.includes(item.code))
+                : LOCALES
+              ).map((item) => (
                 <button
                   key={item.code}
                   type="button"
