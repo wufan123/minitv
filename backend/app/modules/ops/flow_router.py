@@ -39,7 +39,7 @@ from app.modules.billing.service import (
     revoke_membership as billing_revoke_membership,
     set_billing_mode,
 )
-from app.modules.common import bunny
+from app.modules.common import bunny, i18n
 from app.modules.common.models import AuditLog
 from app.modules.content.models import (
     CdnPurge,
@@ -151,6 +151,9 @@ FLOOR_BADGES = {"rank", "label"}
 
 class GroupIn(BaseModel):
     name: str
+    name_zh: str | None = Field(default=None, max_length=64)
+    name_hi: str | None = Field(default=None, max_length=64)
+    name_bn: str | None = Field(default=None, max_length=64)
     position: int = 0
 
 
@@ -158,6 +161,9 @@ class GroupUpdateIn(BaseModel):
     """Rename, reorder, restyle, or pause a homepage group. Any subset of fields is accepted."""
 
     name: str | None = Field(default=None, max_length=64)
+    name_zh: str | None = Field(default=None, max_length=64)
+    name_hi: str | None = Field(default=None, max_length=64)
+    name_bn: str | None = Field(default=None, max_length=64)
     position: int | None = None
     status: str | None = None
     style: str | None = None
@@ -198,6 +204,8 @@ class CopyIn(BaseModel):
     key: str
     en: str = ""
     zh: str = ""
+    hi: str | None = None
+    bn: str | None = None
 
 
 class RewardIn(BaseModel):
@@ -1241,6 +1249,8 @@ def preview(drama_id: int, episode_id: int | None = None, db: Session = Depends(
 def create_group(body: GroupIn, db: Session = Depends(get_db), user: AdminUser = Depends(require_content_writer)):
     row = HomeGroup(name=body.name, position=body.position)
     db.add(row)
+    db.flush()
+    i18n.set_translations(db, "home_group", row.id, "name", {"zh": body.name_zh, "hi": body.name_hi, "bn": body.name_bn})
     db.commit()
     return {"id": row.id}
 
@@ -1252,10 +1262,11 @@ def _group_counts(db: Session) -> dict[int, int]:
     return {group_id: count for group_id, count in rows}
 
 
-def _group_out(row: HomeGroup, drama_count: int) -> dict:
+def _group_out(row: HomeGroup, drama_count: int, all_trans: dict[tuple[str, str], dict[str, str]] | None = None) -> dict:
     return {
         "id": row.id,
         "name": row.name,
+        **i18n.translation_fields(all_trans or {}, row.id, "name"),
         "position": row.position,
         "status": row.status,
         "style": row.style,
@@ -1269,7 +1280,8 @@ def _group_out(row: HomeGroup, drama_count: int) -> dict:
 def list_groups(db: Session = Depends(get_db), user: AdminUser = Depends(require_admin)):
     rows = db.scalars(select(HomeGroup).order_by(HomeGroup.position, HomeGroup.id)).all()
     counts = _group_counts(db)
-    return {"items": [_group_out(row, counts.get(row.id, 0)) for row in rows]}
+    trans = i18n.load_all_translations(db, "home_group", [row.id for row in rows], fields=("name",))
+    return {"items": [_group_out(row, counts.get(row.id, 0), trans) for row in rows]}
 
 
 @router.patch("/groups/{group_id}")
@@ -1279,6 +1291,7 @@ def update_group(group_id: int, body: GroupUpdateIn, db: Session = Depends(get_d
     if group is None:
         raise HTTPException(status_code=404, detail="group not found")
     data = body.model_dump(exclude_unset=True)
+    name_trans = {loc: data.pop(f"name_{loc}", None) for loc in ("zh", "hi", "bn") if f"name_{loc}" in data}
     if "name" in data:
         name = (data["name"] or "").strip()
         if not name:
@@ -1292,11 +1305,14 @@ def update_group(group_id: int, body: GroupUpdateIn, db: Session = Depends(get_d
         group.style = data["style"]
     if "badge" in data and data["badge"] is not None:
         group.badge = data["badge"]
-    if not data:
+    if not data and not name_trans:
         raise HTTPException(status_code=422, detail="nothing to update")
+    if name_trans:
+        i18n.set_translations(db, "home_group", group.id, "name", name_trans)
     db.commit()
     count = db.scalar(select(func.count()).select_from(DramaHomeGroup).where(DramaHomeGroup.group_id == group.id)) or 0
-    return _group_out(group, count)
+    trans = i18n.load_all_translations(db, "home_group", [group.id], fields=("name",))
+    return _group_out(group, count, trans)
 
 
 @router.post("/groups/{group_id}/dramas")
@@ -1387,6 +1403,8 @@ def save_copy(body: CopyIn, db: Session = Depends(get_db), user: AdminUser = Dep
     else:
         row.en = body.en
         row.zh = body.zh
+    db.flush()
+    i18n.set_translations(db, "copy_entry", row.id, "value", {"hi": body.hi, "bn": body.bn})
     db.commit()
     return {"key": row.key}
 
@@ -1394,18 +1412,31 @@ def save_copy(body: CopyIn, db: Session = Depends(get_db), user: AdminUser = Dep
 @router.get("/copies")
 def list_copies(db: Session = Depends(get_db), user: AdminUser = Depends(require_admin)):
     rows = db.scalars(select(CopyEntry).order_by(CopyEntry.key)).all()
-    return {"items": [{"key": row.key, "en": row.en, "zh": row.zh} for row in rows]}
+    trans = i18n.load_all_translations(db, "copy_entry", [row.id for row in rows], fields=("value",))
+    return {
+        "items": [
+            {
+                "key": row.key,
+                "en": row.en,
+                "zh": row.zh,
+                "hi": trans.get((str(row.id), "value"), {}).get("hi", ""),
+                "bn": trans.get((str(row.id), "value"), {}).get("bn", ""),
+            }
+            for row in rows
+        ]
+    }
 
 
 DISCOVER_CODE = "discover"
 
 
-def _tab_out(row: ChannelTab) -> dict:
+def _tab_out(row: ChannelTab, all_trans: dict[tuple[str, str], dict[str, str]] | None = None) -> dict:
     return {
         "id": row.id,
         "code": row.code,
         "title_en": row.title_en,
         "title_zh": row.title_zh,
+        **i18n.translation_fields(all_trans or {}, row.id, "title", locales=("hi", "bn")),
         "position": row.position,
         "enabled": row.enabled,
         "locked": row.locked or row.code == DISCOVER_CODE,
@@ -1417,6 +1448,8 @@ class TabIn(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     title_en: str = Field(min_length=1, max_length=64)
     title_zh: str = Field(default="", max_length=64)
+    title_hi: str | None = Field(default=None, max_length=64)
+    title_bn: str | None = Field(default=None, max_length=64)
     position: int = 0
     enabled: bool = True
     group_id: int | None = None
@@ -1425,6 +1458,8 @@ class TabIn(BaseModel):
 class TabUpdateIn(BaseModel):
     title_en: str | None = Field(default=None, max_length=64)
     title_zh: str | None = Field(default=None, max_length=64)
+    title_hi: str | None = Field(default=None, max_length=64)
+    title_bn: str | None = Field(default=None, max_length=64)
     position: int | None = None
     enabled: bool | None = None
     group_id: int | None = None
@@ -1433,7 +1468,8 @@ class TabUpdateIn(BaseModel):
 @router.get("/tabs")
 def list_tabs(db: Session = Depends(get_db), user: AdminUser = Depends(require_admin)):
     rows = db.scalars(select(ChannelTab).order_by(ChannelTab.position, ChannelTab.id)).all()
-    return {"items": [_tab_out(row) for row in rows]}
+    trans = i18n.load_all_translations(db, "channel_tab", [row.id for row in rows], fields=("title",))
+    return {"items": [_tab_out(row, trans) for row in rows]}
 
 
 @router.post("/tabs")
@@ -1454,8 +1490,11 @@ def save_tab(body: TabIn, db: Session = Depends(get_db), user: AdminUser = Depen
         row.enabled = body.enabled
         if not (row.locked or row.code == DISCOVER_CODE):
             row.group_id = body.group_id
+    db.flush()
+    i18n.set_translations(db, "channel_tab", row.id, "title", {"hi": body.title_hi, "bn": body.title_bn})
     db.commit()
-    return _tab_out(row)
+    trans = i18n.load_all_translations(db, "channel_tab", [row.id], fields=("title",))
+    return _tab_out(row, trans)
 
 
 @router.patch("/tabs/{tab_id}")
@@ -1479,8 +1518,13 @@ def update_tab(tab_id: int, body: TabUpdateIn, db: Session = Depends(get_db), us
         row.enabled = data["enabled"]
     if "group_id" in data:
         row.group_id = data["group_id"]
+    i18n.set_translations(
+        db, "channel_tab", row.id, "title",
+        {loc: data.get(f"title_{loc}") for loc in ("hi", "bn") if f"title_{loc}" in data},
+    )
     db.commit()
-    return _tab_out(row)
+    trans = i18n.load_all_translations(db, "channel_tab", [row.id], fields=("title",))
+    return _tab_out(row, trans)
 
 
 @router.delete("/tabs/{tab_id}")
@@ -1490,12 +1534,13 @@ def delete_tab(tab_id: int, db: Session = Depends(get_db), user: AdminUser = Dep
         raise HTTPException(status_code=404, detail="tab not found")
     if row.locked or row.code == DISCOVER_CODE:
         raise HTTPException(status_code=409, detail="discover tab is fixed")
+    i18n.delete_translations(db, "channel_tab", row.id)
     db.delete(row)
     db.commit()
     return {"deleted": True}
 
 
-def _banner_out(row: Banner, drama: Drama | None) -> dict:
+def _banner_out(row: Banner, drama: Drama | None, all_trans: dict[tuple[str, str], dict[str, str]] | None = None) -> dict:
     return {
         "id": row.id,
         "slot": row.slot,
@@ -1503,7 +1548,9 @@ def _banner_out(row: Banner, drama: Drama | None) -> dict:
         "title": None if drama is None else drama.title,
         "cover_url": None if drama is None else drama.cover_url,
         "kicker": row.kicker,
+        **i18n.translation_fields(all_trans or {}, row.id, "kicker"),
         "headline": row.headline,
+        **i18n.translation_fields(all_trans or {}, row.id, "headline"),
         "status": row.status,
         "position": row.position,
     }
@@ -1515,7 +1562,13 @@ class BannerIn(BaseModel):
     status: str = "online"
     position: int = 0
     kicker: str = Field(default="", max_length=80)
+    kicker_zh: str | None = Field(default=None, max_length=80)
+    kicker_hi: str | None = Field(default=None, max_length=80)
+    kicker_bn: str | None = Field(default=None, max_length=80)
     headline: str = Field(default="", max_length=80)
+    headline_zh: str | None = Field(default=None, max_length=80)
+    headline_hi: str | None = Field(default=None, max_length=80)
+    headline_bn: str | None = Field(default=None, max_length=80)
 
 
 class BannerUpdateIn(BaseModel):
@@ -1523,16 +1576,25 @@ class BannerUpdateIn(BaseModel):
     status: str | None = None
     position: int | None = None
     kicker: str | None = Field(default=None, max_length=80)
+    kicker_zh: str | None = Field(default=None, max_length=80)
+    kicker_hi: str | None = Field(default=None, max_length=80)
+    kicker_bn: str | None = Field(default=None, max_length=80)
     headline: str | None = Field(default=None, max_length=80)
+    headline_zh: str | None = Field(default=None, max_length=80)
+    headline_hi: str | None = Field(default=None, max_length=80)
+    headline_bn: str | None = Field(default=None, max_length=80)
 
 
 class IconAd(BaseModel):
     title: str = Field(min_length=1, max_length=24)
+    title_zh: str = Field(default="", max_length=24)
+    title_hi: str = Field(default="", max_length=24)
+    title_bn: str = Field(default="", max_length=24)
     icon_url: HttpUrl
     target_url: HttpUrl
     enabled: bool = True
 
-    @field_validator("title", mode="before")
+    @field_validator("title", "title_zh", "title_hi", "title_bn", mode="before")
     @classmethod
     def trim_title(cls, value):
         return value.strip() if isinstance(value, str) else value
@@ -1584,7 +1646,8 @@ def save_home_ads(body: HomeAdsIn, db: Session = Depends(get_db), user: AdminUse
 @router.get("/banners")
 def list_banners(slot: str = "home", db: Session = Depends(get_db), user: AdminUser = Depends(require_admin)):
     rows = db.scalars(select(Banner).where(Banner.slot == slot).order_by(Banner.position, Banner.id)).all()
-    return {"items": [_banner_out(row, db.get(Drama, row.drama_id) if row.drama_id else None) for row in rows]}
+    trans = i18n.load_all_translations(db, "banner", [row.id for row in rows], fields=("kicker", "headline"))
+    return {"items": [_banner_out(row, db.get(Drama, row.drama_id) if row.drama_id else None, trans) for row in rows]}
 
 
 @router.post("/banners")
@@ -1604,8 +1667,12 @@ def save_banner(body: BannerIn, db: Session = Depends(get_db), user: AdminUser =
         headline=body.headline or drama.title,
     )
     db.add(row)
+    db.flush()
+    i18n.set_translations(db, "banner", row.id, "kicker", {"zh": body.kicker_zh, "hi": body.kicker_hi, "bn": body.kicker_bn})
+    i18n.set_translations(db, "banner", row.id, "headline", {"zh": body.headline_zh, "hi": body.headline_hi, "bn": body.headline_bn})
     db.commit()
-    return _banner_out(row, drama)
+    trans = i18n.load_all_translations(db, "banner", [row.id], fields=("kicker", "headline"))
+    return _banner_out(row, drama, trans)
 
 
 @router.patch("/banners/{banner_id}")
@@ -1628,8 +1695,17 @@ def update_banner(banner_id: int, body: BannerUpdateIn, db: Session = Depends(ge
         row.kicker = data["kicker"]
     if "headline" in data and data["headline"] is not None:
         row.headline = data["headline"]
+    i18n.set_translations(
+        db, "banner", row.id, "kicker",
+        {loc: data.get(f"kicker_{loc}") for loc in ("zh", "hi", "bn") if f"kicker_{loc}" in data},
+    )
+    i18n.set_translations(
+        db, "banner", row.id, "headline",
+        {loc: data.get(f"headline_{loc}") for loc in ("zh", "hi", "bn") if f"headline_{loc}" in data},
+    )
     db.commit()
-    return _banner_out(row, drama)
+    trans = i18n.load_all_translations(db, "banner", [row.id], fields=("kicker", "headline"))
+    return _banner_out(row, drama, trans)
 
 
 @router.delete("/banners/{banner_id}")
@@ -1637,6 +1713,7 @@ def delete_banner(banner_id: int, db: Session = Depends(get_db), user: AdminUser
     row = db.get(Banner, banner_id)
     if row is None:
         raise HTTPException(status_code=404, detail="banner not found")
+    i18n.delete_translations(db, "banner", row.id)
     db.delete(row)
     db.commit()
     return {"deleted": True}
@@ -2467,3 +2544,44 @@ def save_store(platform: str, url: str, db: Session = Depends(get_db), user: Adm
         row.url = url
     db.commit()
     return {"platform": platform, "url": url}
+
+
+class TranslationsUpdateIn(BaseModel):
+    fields: dict[str, dict[str, str | None]]
+
+
+@router.get("/translations/{entity_type}/{entity_id}")
+def get_entity_translations(
+    entity_type: str,
+    entity_id: str,
+    db: Session = Depends(get_db),
+    user: AdminUser = Depends(require_admin),
+):
+    allowed = i18n.TRANSLATABLE_FIELDS.get(entity_type)
+    if not allowed:
+        raise HTTPException(status_code=404, detail="unsupported entity_type")
+    all_trans = i18n.load_all_translations(db, entity_type, [entity_id], fields=allowed)
+    fields = {
+        field: {loc: all_trans.get((str(entity_id), field), {}).get(loc, "") for loc in i18n.ALL_TRANSLATION_LOCALES}
+        for field in allowed
+    }
+    return {"entity_type": entity_type, "entity_id": str(entity_id), "fields": fields}
+
+
+@router.put("/translations/{entity_type}/{entity_id}")
+def save_entity_translations(
+    entity_type: str,
+    entity_id: str,
+    body: TranslationsUpdateIn,
+    db: Session = Depends(get_db),
+    user: AdminUser = Depends(require_content_writer),
+):
+    allowed = set(i18n.TRANSLATABLE_FIELDS.get(entity_type) or ())
+    if not allowed:
+        raise HTTPException(status_code=404, detail="unsupported entity_type")
+    for field, values in body.fields.items():
+        if field not in allowed:
+            raise HTTPException(status_code=422, detail=f"unsupported field: {field}")
+        i18n.set_translations(db, entity_type, entity_id, field, values)
+    db.commit()
+    return get_entity_translations(entity_type, entity_id, db=db, user=user)

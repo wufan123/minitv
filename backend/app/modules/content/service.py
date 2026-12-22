@@ -82,10 +82,17 @@ def list_published_dramas(session: Session) -> list[Drama]:
 
 
 def search_published_dramas(session: Session, q: str, limit: int = 20) -> list[Drama]:
+    from sqlalchemy import or_
+    from app.modules.common import i18n
+
+    matched_ids = i18n.find_translated_entity_ids(session, "drama", "title", q)
+    cond = Drama.title.ilike(f"%{q}%")
+    if matched_ids:
+        cond = or_(cond, Drama.id.in_(matched_ids))
     return list(
         session.scalars(
             select(Drama)
-            .where(Drama.status == "published", Drama.title.ilike(f"%{q}%"))
+            .where(Drama.status == "published", cond)
             .order_by(Drama.updated_at.desc())
             .limit(limit)
         )

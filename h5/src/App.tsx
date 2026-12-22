@@ -4,7 +4,7 @@ import { App as NativeApp } from "@capacitor/app";
 import { checkAppUpdate, isAndroidApp, type AppUpdateInfo } from "./appUpdate";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginSheet } from "./auth/LoginSheet";
-import { loadLocale, localeShort, nextLocale, saveLocale, t, type Locale } from "./copy";
+import { loadLocale, saveLocale, t, type Locale } from "./copy";
 import { IconForYou, IconHome, IconMe, IconRewards, IconSearch } from "./icons";
 import { ForYouPage } from "./pages/ForYouPage";
 import { HomePage } from "./pages/HomePage";
@@ -14,6 +14,7 @@ import { PlayPage } from "./pages/PlayPage";
 import { RewardsPage } from "./pages/RewardsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { UpdateSheet } from "./ui/UpdateSheet";
+import { LocaleMenu } from "./ui/LocaleMenu";
 import { toast, ToastHost } from "./ui/toast";
 
 const UPDATE_DISMISSED_KEY = "minitv.update_dismissed_build";
@@ -106,8 +107,6 @@ function AppShell() {
     setLocale(next);
   };
 
-  const switchLocale = () => changeLocale(nextLocale(locale));
-
   const playing = dramaId != null;
 
   return (
@@ -148,9 +147,7 @@ function AppShell() {
             <IconSearch />
             <span>{t(locale, "search")}</span>
           </button>
-          <button className="desktop-locale" type="button" onClick={switchLocale} aria-label={t(locale, "me_language")}>
-            {localeShort(locale)}
-          </button>
+          <LocaleMenu locale={locale} onChange={changeLocale} variant="desktop" />
         </div>
       </header>
       {!playing && tab !== "me" && (
@@ -164,7 +161,7 @@ function AppShell() {
             <h1>{t(locale, TABS.find((item) => item.id === tab)!.key)}</h1>
           )}
           <span style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={switchLocale} aria-label={t(locale, "me_language")}>{localeShort(locale)}</button>
+          <LocaleMenu locale={locale} onChange={changeLocale} variant="mobile" />
           {!searching && (
             <button className="icon-btn search-btn" onClick={() => setSearching(true)} aria-label={t(locale, "search")}>
               <IconSearch />

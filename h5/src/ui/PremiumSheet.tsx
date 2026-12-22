@@ -194,7 +194,7 @@ export function PremiumSheet({
               <div key={plan.code} className={plan.benefits?.best ? "premium-plan best" : "premium-plan"}>
                 {plan.benefits?.best && <span className="premium-badge">{t(locale, "premium_popular")}</span>}
                 <div className="premium-plan-head">
-                  <b>{locale === "zh" ? plan.name_zh || plan.name_en : plan.name_en}</b>
+                  <b>{(plan as { name?: string }).name || (locale === "zh" ? plan.name_zh || plan.name_en : plan.name_en)}</b>
                   <span className="premium-price">
                     ${(plan.price_cents / 100).toFixed(2)}
                     <i>/{unitOf(plan)}</i>

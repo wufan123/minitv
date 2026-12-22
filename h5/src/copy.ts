@@ -1149,11 +1149,32 @@ export function t(locale: Locale, key: string, vars: Record<string, string | num
 
 const KEY = "minitv_h5_locale";
 
+export function detectSystemLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const candidates = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : navigator.language ? [navigator.language] : [];
+  for (const tag of candidates) {
+    const primary = String(tag || "").trim().toLowerCase().split(/[-_]/)[0];
+    if (isLocale(primary)) return primary;
+  }
+  return "en";
+}
+
 export function loadLocale(): Locale {
-  const raw = localStorage.getItem(KEY);
-  return isLocale(raw) ? raw : "en";
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (isLocale(raw)) return raw;
+  } catch {
+    // ignore storage access errors
+  }
+  return detectSystemLocale();
 }
 
 export function saveLocale(locale: Locale) {
-  localStorage.setItem(KEY, locale);
+  try {
+    localStorage.setItem(KEY, locale);
+  } catch {
+    // ignore storage access errors
+  }
 }

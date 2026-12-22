@@ -136,7 +136,7 @@ export function HomePage({ locale, onOpen, preview }: Props) {
                 className={active ? "channel-tab on" : "channel-tab"}
                 onClick={() => preview ? preview.onTab?.(item.code) : setTabIndex(index)}
               >
-                <span>{locale === "zh" && item.title_zh ? item.title_zh : item.title_en}</span>
+                <span>{item.title || (locale === "zh" ? item.title_zh : locale === "hi" ? item.title_hi : locale === "bn" ? item.title_bn : "") || item.title_en}</span>
                 {active && <span className="channel-indicator" />}
               </button>
             );

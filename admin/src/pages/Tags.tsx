@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from "antd";
 import { api } from "../api";
+import { LocaleFields } from "../components/LocaleFields";
 
 type TagRow = {
   id: number;
@@ -43,6 +44,8 @@ export default function Tags() {
     form.setFieldsValue({
       name_en: row.name_en,
       name_zh: row.name_zh,
+      name_hi: (row as any).name_hi ?? "",
+      name_bn: (row as any).name_bn ?? "",
       category: row.category,
       status: row.status,
     });
@@ -151,6 +154,7 @@ export default function Tags() {
           <Form.Item label="中文名" name="name_zh">
             <Input maxLength={64} placeholder="都市奇幻" />
           </Form.Item>
+          <LocaleFields prefix="name" title="标签名" locales={["hi", "bn"]} maxLength={64} />
           <Form.Item label="分类" name="category">
             <Input maxLength={32} placeholder="genre / mood / region" />
           </Form.Item>

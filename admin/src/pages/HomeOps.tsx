@@ -1072,12 +1072,39 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
   const shown = tabs.filter((tab) => tab.enabled).slice().sort((a, b) => a.position - b.position || a.id - b.id);
   const tab = shown.find((tab) => tab.code === activeCode) ?? shown[0];
   const isDiscover = !tab || tab.locked || tab.id === shown[0]?.id;
+  const pick = (row: Record<string, any>, base: string, zhFallback = "") => {
+    if (locale === "en") return String(row[base] ?? "");
+    const hit = String(row[`${base}_${locale}`] ?? "").trim();
+    if (hit) return hit;
+    if (locale === "zh" && zhFallback) return zhFallback;
+    return String(row[base] ?? "");
+  };
   const draft = useMemo(() => ({
-    ads: ads?.enabled ? ads.items.filter((item) => item.enabled && (item.title.trim() || item.icon_url.trim())) : [],
-    locale, loading, tabs: shown, activeCode: tab?.code, bannerIndex,
+    ads: ads?.enabled
+      ? ads.items
+          .filter((item) => item.enabled && (item.title.trim() || item.icon_url.trim()))
+          .map((item) => ({ ...item, title: pick(item as Record<string, any>, "title") }))
+      : [],
+    locale,
+    loading,
+    tabs: shown.map((t) => ({
+      ...t,
+      title: pick(t as Record<string, any>, "title", t.title_zh) || t.title_en,
+    })),
+    activeCode: tab?.code,
+    bannerIndex,
     banners: banners.filter((banner) => banner.status === "online").slice().sort((a, b) => a.position - b.position || a.id - b.id)
-      .map((banner) => ({ ...banner, slot: "hero" })),
-    groups: floors.map((floor) => ({ ...floor, dramas: floor.dramas.slice().sort((a, b) => a.position - b.position) })),
+      .map((banner) => ({
+        ...banner,
+        slot: "hero",
+        kicker: pick(banner as Record<string, any>, "kicker"),
+        headline: pick(banner as Record<string, any>, "headline"),
+      })),
+    groups: floors.map((floor) => ({
+      ...floor,
+      name: pick(floor as Record<string, any>, "name"),
+      dramas: floor.dramas.slice().sort((a, b) => a.position - b.position),
+    })),
   }), [ads, locale, loading, tabs, activeCode, bannerIndex, banners, floors]);
   const sendDraft = useCallback(() => frame.current?.contentWindow?.postMessage({ type: "minitv-home-draft", draft }, frameUrl.origin), [draft, frameUrl.origin]);
   useEffect(sendDraft, [sendDraft]);

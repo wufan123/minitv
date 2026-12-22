@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.modules.common import i18n
 from app.modules.common.models import AuditLog
 from app.modules.content.models import Drama, DramaTag, Episode, Tag
 from app.modules.ops import api_keys as api_key_service
@@ -179,11 +180,23 @@ class SupplierShareIn(BaseModel):
 
 class DramaCreateIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
+    synopsis_zh: str | None = Field(default=None, max_length=20000)
+    synopsis_hi: str | None = Field(default=None, max_length=20000)
+    synopsis_bn: str | None = Field(default=None, max_length=20000)
 
 
 class DramaUpdateIn(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
     synopsis: str | None = Field(default=None, max_length=20000)
+    synopsis_zh: str | None = Field(default=None, max_length=20000)
+    synopsis_hi: str | None = Field(default=None, max_length=20000)
+    synopsis_bn: str | None = Field(default=None, max_length=20000)
     cover_url: str | None = Field(default=None, max_length=500)
     free_episode_count: int | None = Field(default=None, ge=0)
     coin_price_per_episode: int | None = Field(default=None, ge=0)
@@ -193,6 +206,8 @@ class DramaUpdateIn(BaseModel):
 class TagIn(BaseModel):
     name_en: str = Field(min_length=1, max_length=64)
     name_zh: str = Field(default="", max_length=64)
+    name_hi: str | None = Field(default=None, max_length=64)
+    name_bn: str | None = Field(default=None, max_length=64)
     category: str = Field(default="", max_length=32)
     status: str = Field(default="enabled", max_length=16)
 
@@ -200,6 +215,8 @@ class TagIn(BaseModel):
 class TagUpdateIn(BaseModel):
     name_en: str | None = Field(default=None, min_length=1, max_length=64)
     name_zh: str | None = Field(default=None, max_length=64)
+    name_hi: str | None = Field(default=None, max_length=64)
+    name_bn: str | None = Field(default=None, max_length=64)
     category: str | None = Field(default=None, max_length=32)
     status: str | None = Field(default=None, max_length=16)
 
@@ -211,10 +228,12 @@ def _tag_out(db: Session, tag: Tag) -> dict:
     drama_count = (
         db.scalar(select(func.count(DramaTag.drama_id)).where(DramaTag.tag_id == tag.id)) or 0
     )
+    trans = i18n.load_all_translations(db, "tag", [tag.id], fields=("name",))
     return {
         "id": tag.id,
         "name_en": tag.name_en,
         "name_zh": tag.name_zh,
+        **i18n.translation_fields(trans, tag.id, "name", locales=("hi", "bn")),
         "category": tag.category,
         "status": tag.status,
         "drama_count": drama_count,
@@ -228,10 +247,13 @@ def _drama_out(db: Session, drama: Drama) -> dict:
     episode_count = (
         db.scalar(select(func.count(Episode.id)).where(Episode.drama_id == drama.id)) or 0
     )
+    trans = i18n.load_all_translations(db, "drama", [drama.id], fields=("title", "synopsis"))
     return {
         "id": drama.id,
         "title": drama.title,
+        **i18n.translation_fields(trans, drama.id, "title"),
         "synopsis": drama.synopsis,
+        **i18n.translation_fields(trans, drama.id, "synopsis"),
         "cover_url": drama.cover_url,
         "status": drama.status,
         "free_episode_count": drama.free_episode_count,
@@ -925,6 +947,15 @@ def create_drama(
     drama = Drama(title=body.title)  # new dramas always start as drafts
     db.add(drama)
     try:
+        db.flush()
+        i18n.set_translations(
+            db, "drama", drama.id, "title",
+            {"zh": body.title_zh, "hi": body.title_hi, "bn": body.title_bn},
+        )
+        i18n.set_translations(
+            db, "drama", drama.id, "synopsis",
+            {"zh": body.synopsis_zh, "hi": body.synopsis_hi, "bn": body.synopsis_bn},
+        )
         db.commit()
     except IntegrityError as exc:  # uq_dramas_title
         db.rollback()
@@ -962,8 +993,12 @@ def update_drama(
     drama = _get_drama_or_404(db, drama_id)
     data = body.model_dump(exclude_unset=True)
     tag_ids = data.pop("tag_ids", None)
+    title_trans = {loc: data.pop(f"title_{loc}", None) for loc in ("zh", "hi", "bn")}
+    synopsis_trans = {loc: data.pop(f"synopsis_{loc}", None) for loc in ("zh", "hi", "bn")}
     for field, value in data.items():
         setattr(drama, field, value)
+    i18n.set_translations(db, "drama", drama.id, "title", title_trans)
+    i18n.set_translations(db, "drama", drama.id, "synopsis", synopsis_trans)
     if tag_ids is not None:
         tags = [db.get(Tag, tid) for tid in tag_ids]
         if any(t is None for t in tags):
@@ -1005,8 +1040,13 @@ def create_tag(
     existing = db.scalar(select(Tag).where(Tag.name_en == body.name_en))
     if existing is not None:
         raise HTTPException(status_code=409, detail="tag name_en already exists")
-    tag = Tag(**body.model_dump())
+    data = body.model_dump()
+    name_hi = data.pop("name_hi", None)
+    name_bn = data.pop("name_bn", None)
+    tag = Tag(**data)
     db.add(tag)
+    db.flush()
+    i18n.set_translations(db, "tag", tag.id, "name", {"hi": name_hi, "bn": name_bn})
     db.commit()
     return _tag_out(db, tag)
 
@@ -1021,8 +1061,11 @@ def update_tag(
     tag = db.get(Tag, tag_id)
     if tag is None:
         raise HTTPException(status_code=404, detail="tag not found")
-    for field, value in body.model_dump(exclude_unset=True).items():
+    data = body.model_dump(exclude_unset=True)
+    name_trans = {"hi": data.pop("name_hi", None), "bn": data.pop("name_bn", None)}
+    for field, value in data.items():
         setattr(tag, field, value)
+    i18n.set_translations(db, "tag", tag.id, "name", name_trans)
     db.commit()
     db.refresh(tag)
     return _tag_out(db, tag)
@@ -1049,6 +1092,7 @@ def delete_tag(
                 "affected_dramas": [{"id": d.id, "title": d.title} for d in affected],
             },
         )
+    i18n.delete_translations(db, "tag", tag.id)
     db.delete(tag)
     db.commit()
     return {"ok": True}

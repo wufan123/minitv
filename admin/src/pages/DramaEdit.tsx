@@ -31,6 +31,7 @@ import {
 } from "@ant-design/icons";
 import type { UploadProps } from "antd";
 import { api, errorText } from "../api";
+import { LocaleFields } from "../components/LocaleFields";
 import EpisodesPanel from "./EpisodesPanel";
 import { PublishPanel } from "./StagePages";
 import { DramaGroupsPanel } from "./Groups";
@@ -87,7 +88,13 @@ export default function DramaEdit() {
     setTagOptions(t.items);
     form.setFieldsValue({
       title: d.title,
+      title_zh: (d as any).title_zh ?? "",
+      title_hi: (d as any).title_hi ?? "",
+      title_bn: (d as any).title_bn ?? "",
       synopsis: d.synopsis,
+      synopsis_zh: (d as any).synopsis_zh ?? "",
+      synopsis_hi: (d as any).synopsis_hi ?? "",
+      synopsis_bn: (d as any).synopsis_bn ?? "",
       cover_url: d.cover_url,
       free_episode_count: d.free_episode_count,
       coin_price_per_episode: d.coin_price_per_episode,
@@ -400,10 +407,12 @@ export default function DramaEdit() {
             >
               <Input maxLength={200} showCount placeholder="请输入剧名" />
             </Form.Item>
+            <LocaleFields prefix="title" title="剧名" maxLength={200} />
 
             <Form.Item label="简介" name="synopsis">
               <Input.TextArea rows={6} maxLength={20000} showCount placeholder="请输入剧情简介" />
             </Form.Item>
+            <LocaleFields prefix="synopsis" title="简介" multiline rows={4} maxLength={20000} />
 
             <Form.Item label="标签" name="tag_ids" style={{ maxWidth: 640 }}>
               <Select

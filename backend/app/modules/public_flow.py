@@ -21,7 +21,7 @@ from app.modules.billing.service import BillingError
 from app.modules.common.auth import optional_user as _optional_user
 from app.modules.common.auth import require_user as _require_user
 from app.modules.common.models import AuditLog
-from app.modules.common import bunny
+from app.modules.common import bunny, i18n
 from app.modules.content import service as content
 from app.modules.content.models import Drama, Episode, Tag
 from app.modules.content.upload_service import UploadRejected, apply_callback, sign_callback
@@ -73,10 +73,17 @@ def _episode_counts(db: Session, drama_ids: list[int]) -> dict[int, int]:
     return {int(drama_id): int(count) for drama_id, count in rows}
 
 
-def _drama_card(drama: Drama, totals: dict[int, int]) -> dict:
+def _drama_card(
+    drama: Drama,
+    totals: dict[int, int],
+    *,
+    drama_trans: dict[tuple[str, str], str] | None = None,
+    locale: str = "en",
+) -> dict:
+    title = i18n.localized(drama_trans or {}, drama.id, "title", locale, fallback=drama.title)
     return {
         "id": drama.id,
-        "title": drama.title,
+        "title": title,
         "cover_url": drama.cover_url,
         "episode_count": totals.get(drama.id, 0),
     }
@@ -397,16 +404,56 @@ def reminder(enabled: bool, user: User = Depends(_require_user), db: Session = D
 def my_orders(
     limit: int = 20,
     offset: int = 0,
+    locale: str = "en",
     user: User = Depends(_require_user),
     db: Session = Depends(get_db),
 ):
     limit = max(1, min(limit, 50))
-    return billing.list_user_orders(db, user.id, limit=limit, offset=max(0, offset))
+    loc = i18n.normalize_locale(locale)
+    data = billing.list_user_orders(db, user.id, limit=limit, offset=max(0, offset))
+    items = data.get("items") or []
+    if items:
+        plan_codes = {item.get("plan_code") for item in items if item.get("plan_code")}
+        from app.modules.billing.models import Plan
+        plans_by_code = {
+            p.code: p for p in db.scalars(select(Plan).where(Plan.code.in_(plan_codes))).all()
+        } if plan_codes else {}
+        plan_trans = i18n.load_translations(
+            db, "plan", [p.id for p in plans_by_code.values()], fields=("name",), locale=loc
+        )
+        for item in items:
+            plan = plans_by_code.get(item.get("plan_code", ""))
+            if plan is not None:
+                item["plan_name"] = i18n.localized(
+                    plan_trans, plan.id, "name", loc, fallback=plan.name_en, zh_fallback=plan.name_zh
+                )
+            else:
+                item["plan_name"] = item.get("plan_name_zh") if loc == "zh" and item.get("plan_name_zh") else item.get("plan_name_en", "")
+    return data
 
 
 @router.get("/plans")
-def plans(db: Session = Depends(get_db)):
-    return {"items": billing.list_current_plans(db), "billing_mode": billing.billing_mode(db)}
+def plans(locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
+    items = billing.list_current_plans(db)
+    if items:
+        from app.modules.billing.models import Plan
+        plan_codes = [item["code"] for item in items if item.get("code")]
+        plans_by_code = {
+            p.code: p for p in db.scalars(select(Plan).where(Plan.code.in_(plan_codes))).all()
+        } if plan_codes else {}
+        plan_trans = i18n.load_translations(
+            db, "plan", [p.id for p in plans_by_code.values()], fields=("name",), locale=loc
+        )
+        for item in items:
+            plan = plans_by_code.get(item["code"])
+            if plan is not None:
+                item["name"] = i18n.localized(
+                    plan_trans, plan.id, "name", loc, fallback=plan.name_en, zh_fallback=plan.name_zh
+                )
+            else:
+                item["name"] = item.get("name_zh") if loc == "zh" and item.get("name_zh") else item.get("name_en", "")
+    return {"items": items, "billing_mode": billing.billing_mode(db)}
 
 
 @router.post("/billing/webhook")
@@ -471,19 +518,34 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/config")
 def config(locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     tabs = db.scalars(select(ChannelTab).where(ChannelTab.enabled.is_(True)).order_by(ChannelTab.position)).all()
+    tab_all_trans = i18n.load_all_translations(db, "channel_tab", [t.id for t in tabs], fields=("title",))
+    tab_trans = i18n.load_translations(db, "channel_tab", [t.id for t in tabs], fields=("title",), locale=loc)
+
+    copy_rows = db.scalars(select(CopyEntry)).all()
+    copy_trans = i18n.load_translations(db, "copy_entry", [row.id for row in copy_rows], fields=("value",), locale=loc)
     copies = {}
-    for row in db.scalars(select(CopyEntry)).all():
-        if locale == "zh" and row.zh:
-            copies[row.key] = row.zh
-        else:
-            if locale == "zh" and not row.zh:
-                db.add(AuditLog(actor_type="system", actor_id=None, action="copy_fallback", target_type="copy", target_id=row.id, payload={"key": row.key}))
+    for row in copy_rows:
+        resolved = i18n.localized(copy_trans, row.id, "value", loc, fallback="", zh_fallback=row.zh)
+        if loc != "en" and not resolved:
+            db.add(AuditLog(actor_type="system", actor_id=None, action="copy_fallback", target_type="copy", target_id=row.id, payload={"key": row.key, "locale": loc}))
             copies[row.key] = row.en
+        else:
+            copies[row.key] = resolved or row.en
     db.commit()
     return {
         "tabs": [
-            {"code": t.code, "title_en": t.title_en, "title_zh": t.title_zh, "position": t.position, "locked": t.locked, "group_id": t.group_id}
+            {
+                "code": t.code,
+                "title": i18n.localized(tab_trans, t.id, "title", loc, fallback=t.title_en, zh_fallback=t.title_zh),
+                "title_en": t.title_en,
+                "title_zh": t.title_zh,
+                **i18n.translation_fields(tab_all_trans, t.id, "title", locales=("hi", "bn")),
+                "position": t.position,
+                "locked": t.locked,
+                "group_id": t.group_id,
+            }
             for t in tabs
         ],
         "copies": copies,
@@ -491,29 +553,64 @@ def config(locale: str = "en", db: Session = Depends(get_db)):
 
 
 @router.get("/marketing")
-def marketing(db: Session = Depends(get_db)):
+def marketing(locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     dramas = content.list_published_dramas(db)[:6]
+    stats = db.scalars(select(MarketingStat).order_by(MarketingStat.position)).all()
+    testimonials = db.scalars(select(Testimonial).order_by(Testimonial.position)).all()
+    stat_trans = i18n.load_translations(db, "marketing_stat", [s.id for s in stats], fields=("label",), locale=loc)
+    test_trans = i18n.load_translations(db, "testimonial", [t.id for t in testimonials], fields=("body",), locale=loc)
+    drama_trans = i18n.load_translations(db, "drama", [d.id for d in dramas], fields=("title",), locale=loc)
+    plan_items = billing.list_current_plans(db)
+    if plan_items:
+        from app.modules.billing.models import Plan
+        plans_by_code = {
+            p.code: p for p in db.scalars(select(Plan).where(Plan.code.in_([i["code"] for i in plan_items]))).all()
+        }
+        plan_trans = i18n.load_translations(
+            db, "plan", [p.id for p in plans_by_code.values()], fields=("name",), locale=loc
+        )
+        for item in plan_items:
+            plan = plans_by_code.get(item["code"])
+            if plan is not None:
+                item["name"] = i18n.localized(
+                    plan_trans, plan.id, "name", loc, fallback=plan.name_en, zh_fallback=plan.name_zh
+                )
     return {
         "stats": [
-            {"label": s.label, "value": s.value}
-            for s in db.scalars(select(MarketingStat).order_by(MarketingStat.position)).all()
+            {"label": i18n.localized(stat_trans, s.id, "label", loc, fallback=s.label), "value": s.value}
+            for s in stats
         ],
         "testimonials": [
-            {"author": t.author, "body": t.body}
-            for t in db.scalars(select(Testimonial).order_by(Testimonial.position)).all()
+            {"author": t.author, "body": i18n.localized(test_trans, t.id, "body", loc, fallback=t.body)}
+            for t in testimonials
         ],
         "stores": {s.platform: s.url for s in db.scalars(select(StoreLink)).all()},
-        "trending": [{"id": d.id, "title": d.title, "cover_url": d.cover_url, "play_count": d.play_count} for d in dramas],
-        "plans": billing.list_current_plans(db),
+        "trending": [
+            {
+                "id": d.id,
+                "title": i18n.localized(drama_trans, d.id, "title", loc, fallback=d.title),
+                "cover_url": d.cover_url,
+                "play_count": d.play_count,
+            }
+            for d in dramas
+        ],
+        "plans": plan_items,
     }
 
 
 @router.get("/legal/{slug}")
-def legal(slug: str, db: Session = Depends(get_db)):
+def legal(slug: str, locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     page = db.get(LegalPage, slug)
     if page is None:
         raise HTTPException(status_code=404, detail="not found")
-    return {"slug": page.slug, "title": page.title, "body": page.body}
+    trans = i18n.load_translations(db, "legal_page", [page.slug], fields=("title", "body"), locale=loc)
+    return {
+        "slug": page.slug,
+        "title": i18n.localized(trans, page.slug, "title", loc, fallback=page.title),
+        "body": i18n.localized(trans, page.slug, "body", loc, fallback=page.body),
+    }
 
 
 @router.get("/dramas/{drama_id}/comments")
@@ -807,6 +904,7 @@ def react(body: ReactionIn, user: User = Depends(_require_user), db: Session = D
 def my_favorites(
     limit: int = 20,
     offset: int = 0,
+    locale: str = "en",
     user: User = Depends(_require_user),
     db: Session = Depends(get_db),
 ):
@@ -817,6 +915,7 @@ def my_favorites(
     """
     limit = max(1, min(limit, 50))
     offset = max(0, offset)
+    loc = i18n.normalize_locale(locale)
     base = (
         select(Drama)
         .join(Reaction, Reaction.target_id == Drama.id)
@@ -830,14 +929,15 @@ def my_favorites(
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(base.order_by(Reaction.id.desc()).offset(offset).limit(limit)).all()
     totals = _episode_counts(db, [drama.id for drama in rows])
+    drama_trans = i18n.load_translations(db, "drama", [d.id for d in rows], fields=("title", "synopsis"), locale=loc)
     return {
         "total": int(total),
         "items": [
             {
                 "id": drama.id,
-                "title": drama.title,
+                "title": i18n.localized(drama_trans, drama.id, "title", loc, fallback=drama.title),
                 "cover_url": drama.cover_url,
-                "synopsis": drama.synopsis,
+                "synopsis": i18n.localized(drama_trans, drama.id, "synopsis", loc, fallback=drama.synopsis),
                 "play_count": drama.play_count,
                 "episode_count": totals.get(drama.id, 0),
             }
@@ -870,7 +970,12 @@ def read_messages(user: User = Depends(_require_user), db: Session = Depends(get
 
 
 @router.get("/dramas/{drama_id}/play")
-def drama_play(drama_id: int, user: User | None = Depends(_optional_user), db: Session = Depends(get_db)):
+def drama_play(
+    drama_id: int,
+    locale: str = "en",
+    user: User | None = Depends(_optional_user),
+    db: Session = Depends(get_db),
+):
     """The drama's own play page: every episode, its lock state, and the resume point.
 
     Two doors lead here - the viewer taps a poster by hand, or the For-You player
@@ -956,6 +1061,8 @@ def drama_play(drama_id: int, user: User | None = Depends(_optional_user), db: S
         ):
             key = int(episode_id)
             comment_counts[key] = comment_counts.get(key, 0) + int(total)
+    loc = i18n.normalize_locale(locale)
+    ep_trans = i18n.load_translations(db, "episode", [ep.id for ep in episodes], fields=("title",), locale=loc)
     for episode in episodes:
         free = episode.episode_number <= drama.free_episode_count
         locked = not (free or member or episode.id in unlocked)
@@ -964,7 +1071,7 @@ def drama_play(drama_id: int, user: User | None = Depends(_optional_user), db: S
             {
                 "id": episode.id,
                 "episode_number": episode.episode_number,
-                "title": episode.title,
+                "title": i18n.localized(ep_trans, episode.id, "title", loc, fallback=episode.title),
                 "duration_seconds": episode.duration_seconds,
                 "free": free,
                 "locked": locked,
@@ -1006,13 +1113,15 @@ def drama_play(drama_id: int, user: User | None = Depends(_optional_user), db: S
                 )
             ).all()
         )
+    drama_trans = i18n.load_translations(db, "drama", [drama.id], fields=("title", "synopsis"), locale=loc)
+    tag_trans = i18n.load_translations(db, "tag", [tag.id for tag in tags], fields=("name",), locale=loc)
     return {
         "drama": {
             "id": drama.id,
-            "title": drama.title,
-            "synopsis": drama.synopsis,
+            "title": i18n.localized(drama_trans, drama.id, "title", loc, fallback=drama.title),
+            "synopsis": i18n.localized(drama_trans, drama.id, "synopsis", loc, fallback=drama.synopsis),
             "cover_url": drama.cover_url,
-            "tags": [tag.name_en for tag in tags],
+            "tags": [i18n.localized(tag_trans, tag.id, "name", loc, fallback=tag.name_en, zh_fallback=tag.name_zh) for tag in tags],
             "free_episode_count": drama.free_episode_count,
             "coin_price_per_episode": drama.coin_price_per_episode,
             "play_count": drama.play_count,
@@ -1085,28 +1194,46 @@ async def bunny_callback(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/search/trending")
-def trending(db: Session = Depends(get_db)):
+def trending(locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     rows = db.scalars(select(HotSearch).where(HotSearch.enabled.is_(True)).order_by(HotSearch.position)).all()
-    return {"items": [row.term for row in rows]}
+    trans = i18n.load_translations(db, "hot_search", [row.id for row in rows], fields=("term",), locale=loc)
+    return {"items": [i18n.localized(trans, row.id, "term", loc, fallback=row.term) for row in rows]}
 
 
 @router.get("/home/groups")
-def home_groups(db: Session = Depends(get_db)):
+def home_groups(locale: str = "en", db: Session = Depends(get_db)):
     from app.modules.content.models import DramaHomeGroup, HomeGroup
+    loc = i18n.normalize_locale(locale)
     groups = db.scalars(select(HomeGroup).where(HomeGroup.status == "active").order_by(HomeGroup.position)).all()
+    group_trans = i18n.load_translations(db, "home_group", [g.id for g in groups], fields=("name",), locale=loc)
+    banners = db.scalars(select(Banner).where(Banner.status == "online").order_by(Banner.position)).all()
+    banner_trans = i18n.load_translations(db, "banner", [b.id for b in banners], fields=("kicker", "headline"), locale=loc)
+
+    all_links: dict[int, list[DramaHomeGroup]] = {}
+    drama_ids: set[int] = set()
+    for group in groups:
+        links = list(db.scalars(
+            select(DramaHomeGroup).where(DramaHomeGroup.group_id == group.id).order_by(DramaHomeGroup.position_in_group)
+        ).all())
+        all_links[group.id] = links
+        drama_ids.update(link.drama_id for link in links)
+    for banner in banners:
+        if banner.drama_id:
+            drama_ids.add(banner.drama_id)
+
+    drama_trans = i18n.load_translations(db, "drama", drama_ids, fields=("title",), locale=loc)
+
     payload = []
     for group in groups:
-        links = db.scalars(
-            select(DramaHomeGroup).where(DramaHomeGroup.group_id == group.id).order_by(DramaHomeGroup.position_in_group)
-        ).all()
         dramas = []
-        for link in links:
+        for link in all_links[group.id]:
             drama = content.get_published_drama(db, link.drama_id)
             if drama is not None:
                 dramas.append(
                     {
                         "id": drama.id,
-                        "title": drama.title,
+                        "title": i18n.localized(drama_trans, drama.id, "title", loc, fallback=drama.title),
                         "cover_url": drama.cover_url,
                         "position": link.position_in_group,
                         "play_count": drama.play_count,
@@ -1115,41 +1242,46 @@ def home_groups(db: Session = Depends(get_db)):
         payload.append(
             {
                 "id": group.id,
-                "name": group.name,
+                "name": i18n.localized(group_trans, group.id, "name", loc, fallback=group.name),
                 "position": group.position,
                 "style": group.style,
                 "badge": group.badge,
                 "dramas": dramas,
             }
         )
-    banners = db.scalars(select(Banner).where(Banner.status == "online").order_by(Banner.position)).all()
     banner_payload = []
     for banner in banners:
         drama = content.get_published_drama(db, banner.drama_id) if banner.drama_id else None
+        drama_title = None if drama is None else i18n.localized(drama_trans, drama.id, "title", loc, fallback=drama.title)
+        headline = i18n.localized(banner_trans, banner.id, "headline", loc, fallback=banner.headline)
         banner_payload.append(
             {
                 "id": banner.id,
                 "drama_id": banner.drama_id,
                 "slot": banner.slot,
-                "title": None if drama is None else drama.title,
+                "title": drama_title,
                 "cover_url": None if drama is None else drama.cover_url,
-                "kicker": banner.kicker,
-                "headline": banner.headline or ("" if drama is None else drama.title),
+                "kicker": i18n.localized(banner_trans, banner.id, "kicker", loc, fallback=banner.kicker),
+                "headline": headline or (drama_title or ""),
             }
         )
     row = db.get(HomeAds, 1)
-    ads = [item for item in row.items if item["enabled"]] if row and row.enabled else []
+    ads = [
+        {**item, "title": i18n.localized_ad_title(item, loc)}
+        for item in row.items if item["enabled"]
+    ] if row and row.enabled else []
     return {"groups": payload, "banners": banner_payload, "ads": ads}
 
 
 @router.get("/me/history")
-def history(user: User = Depends(_require_user), db: Session = Depends(get_db)):
+def history(locale: str = "en", user: User = Depends(_require_user), db: Session = Depends(get_db)):
     """Watch history as cards: newest progress first, joined to drama + episode.
 
     The Me page paints a poster grid, so returning bare episode ids would leave
     the client with nothing to show. Unpublished dramas are filtered out the
     same way favorites are, and the legacy episode fields stay for old clients.
     """
+    loc = i18n.normalize_locale(locale)
     rows = db.execute(
         select(PlaybackProgress, Episode, Drama)
         .join(Episode, Episode.id == PlaybackProgress.episode_id)
@@ -1159,6 +1291,7 @@ def history(user: User = Depends(_require_user), db: Session = Depends(get_db)):
         .limit(60)
     ).all()
     totals = _episode_counts(db, [drama.id for _, _, drama in rows])
+    drama_trans = i18n.load_translations(db, "drama", [drama.id for _, _, drama in rows], fields=("title",), locale=loc)
     return {
         "items": [
             {
@@ -1167,7 +1300,7 @@ def history(user: User = Depends(_require_user), db: Session = Depends(get_db)):
                 "episode_number": episode.episode_number,
                 "duration_seconds": episode.duration_seconds,
                 "updated_at": progress.updated_at.isoformat(),
-                "drama": _drama_card(drama, totals),
+                "drama": _drama_card(drama, totals, drama_trans=drama_trans, locale=loc),
             }
             for progress, episode, drama in rows
         ]
@@ -1175,7 +1308,8 @@ def history(user: User = Depends(_require_user), db: Session = Depends(get_db)):
 
 
 @router.get("/me/lists/{kind}")
-def my_list(kind: str, user: User = Depends(_require_user), db: Session = Depends(get_db)):
+def my_list(kind: str, locale: str = "en", user: User = Depends(_require_user), db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     rows = db.scalars(select(Reaction).where(Reaction.user_id == user.id, Reaction.kind == kind)).all()
     drama_ids = [row.target_id for row in rows if row.target_type == "drama"]
     dramas = {}
@@ -1187,6 +1321,7 @@ def my_list(kind: str, user: User = Depends(_require_user), db: Session = Depend
             ).all()
         }
     totals = _episode_counts(db, list(dramas))
+    drama_trans = i18n.load_translations(db, "drama", list(dramas), fields=("title",), locale=loc)
     items = []
     for row in rows:
         if row.target_type == "drama":
@@ -1197,7 +1332,7 @@ def my_list(kind: str, user: User = Depends(_require_user), db: Session = Depend
                 {
                     "target_type": row.target_type,
                     "target_id": row.target_id,
-                    "drama": _drama_card(drama, totals),
+                    "drama": _drama_card(drama, totals, drama_trans=drama_trans, locale=loc),
                 }
             )
         else:

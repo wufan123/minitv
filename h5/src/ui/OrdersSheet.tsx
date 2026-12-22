@@ -57,7 +57,7 @@ export function OrdersSheet({ locale, onClose }: { locale: Locale; onClose: () =
           {items.map((order) => (
             <li key={order.order_no} className="orders-row">
               <div className="orders-main">
-                <b>{locale === "zh" ? order.plan_name_zh || order.plan_name_en : order.plan_name_en}</b>
+                <b>{(order as { plan_name?: string }).plan_name || (locale === "zh" ? order.plan_name_zh || order.plan_name_en : order.plan_name_en)}</b>
                 <i>
                   {formatWhen(order.paid_at ?? order.created_at, locale)} ·{" "}
                   {order.billing_mode === "one_time" ? t(locale, "orders_pass") : t(locale, "orders_sub")}

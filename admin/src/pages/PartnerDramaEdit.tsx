@@ -29,6 +29,7 @@ import {
   UploadOutlined,
 } from "@ant-design/icons";
 import { api, errorText } from "../api";
+import { LocaleFields } from "../components/LocaleFields";
 import { useLoad, formatTime } from "../hooks";
 import {
   MAX_UPLOAD_BYTES,
@@ -141,7 +142,13 @@ export default function PartnerDramaEdit() {
     const cap = Math.max(drama.episode_count, 1);
     form.setFieldsValue({
       title: drama.title,
+      title_zh: (drama as any).title_zh ?? "",
+      title_hi: (drama as any).title_hi ?? "",
+      title_bn: (drama as any).title_bn ?? "",
       synopsis: drama.synopsis,
+      synopsis_zh: (drama as any).synopsis_zh ?? "",
+      synopsis_hi: (drama as any).synopsis_hi ?? "",
+      synopsis_bn: (drama as any).synopsis_bn ?? "",
       free_episode_count: Math.min(drama.free_episode_count, cap),
       tag_ids: drama.tag_ids ?? [],
     });
@@ -514,6 +521,7 @@ export default function PartnerDramaEdit() {
             >
               <Input maxLength={200} showCount disabled={!drama.editable} />
             </Form.Item>
+            <LocaleFields prefix="title" title="剧名" maxLength={200} />
             <Form.Item label="简介" name="synopsis">
               <Input.TextArea
                 rows={6}
@@ -523,6 +531,7 @@ export default function PartnerDramaEdit() {
                 placeholder="提交审核前至少 30 字"
               />
             </Form.Item>
+            <LocaleFields prefix="synopsis" title="简介" multiline rows={4} maxLength={5000} />
             <Form.Item label="标签" name="tag_ids" style={{ maxWidth: 640 }}>
               <Select
                 mode="multiple"

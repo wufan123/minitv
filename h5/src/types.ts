@@ -40,8 +40,11 @@ export interface HomePayload {
 
 export interface ChannelTab {
   code: string;
+  title?: string;
   title_en: string;
   title_zh: string;
+  title_hi?: string;
+  title_bn?: string;
   position: number;
   locked: boolean;
   group_id: number | null;

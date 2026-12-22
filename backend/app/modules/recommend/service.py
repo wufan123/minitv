@@ -272,13 +272,30 @@ def _label(candidates: list[signals.Candidate], source: str) -> None:
 # --------------------------------------------------------------------------- #
 
 
-def _drama_payload(db: Session, drama: Drama, tags: list[Tag], counts: dict, *, like_count: int = 0, liked: bool = False) -> dict:
+def _drama_payload(
+    db: Session,
+    drama: Drama,
+    tags: list[Tag],
+    counts: dict,
+    *,
+    like_count: int = 0,
+    liked: bool = False,
+    drama_trans: dict[tuple[str, str], str] | None = None,
+    tag_trans: dict[tuple[str, str], str] | None = None,
+    locale: str = "en",
+) -> dict:
+    from app.modules.common import i18n
+    d_trans = drama_trans or {}
+    t_trans = tag_trans or {}
     return {
         "id": drama.id,
-        "title": drama.title,
-        "synopsis": drama.synopsis,
+        "title": i18n.localized(d_trans, drama.id, "title", locale, fallback=drama.title),
+        "synopsis": i18n.localized(d_trans, drama.id, "synopsis", locale, fallback=drama.synopsis),
         "cover_url": drama.cover_url,
-        "tags": [tag.name_en for tag in tags],
+        "tags": [
+            i18n.localized(t_trans, tag.id, "name", locale, fallback=tag.name_en, zh_fallback=tag.name_zh)
+            for tag in tags
+        ],
         "episode_count": counts.get("total", 0),
         "published_episode_count": counts.get("published", 0),
         "free_episode_count": drama.free_episode_count,
@@ -361,6 +378,7 @@ def _materialize(
     offset: int,
     limit: int,
     user_id: int | None,
+    locale: str = "en",
 ) -> tuple[list[dict], int]:
     """Turn plan entries into client payloads, re-checking they are still valid.
 
@@ -392,7 +410,13 @@ def _materialize(
             )
         )
     }
+    from app.modules.common import i18n
+    loc = i18n.normalize_locale(locale)
     tags_by_drama = content.tags_by_drama(db, list(dramas.keys()))
+    all_tag_ids = {t.id for tlist in tags_by_drama.values() for t in tlist}
+    drama_trans = i18n.load_translations(db, "drama", list(dramas.keys()), fields=("title", "synopsis"), locale=loc)
+    ep_trans = i18n.load_translations(db, "episode", list(episodes.keys()), fields=("title",), locale=loc)
+    tag_trans = i18n.load_translations(db, "tag", all_tag_ids, fields=("name",), locale=loc)
     counts = _episode_counts(db, dramas.keys())
     comment_counts = _comment_counts(db, episodes.keys(), user_id)
     like_totals, my_likes = _reaction_stats(db, dramas.keys(), user_id)
@@ -421,11 +445,14 @@ def _materialize(
                     counts.get(drama.id, {}),
                     like_count=like_totals.get(drama.id, 0),
                     liked=drama.id in my_likes,
+                    drama_trans=drama_trans,
+                    tag_trans=tag_trans,
+                    locale=loc,
                 ),
                 "episode": {
                     "id": episode.id,
                     "episode_number": episode.episode_number,
-                    "title": episode.title,
+                    "title": i18n.localized(ep_trans, episode.id, "title", loc, fallback=episode.title),
                     "duration_seconds": episode.duration_seconds,
                     "free": episode.episode_number <= drama.free_episode_count,
                     "comment_count": comment_counts.get(episode.id, 0),
@@ -472,6 +499,7 @@ def build_feed(
     cursor: str | None = None,
     limit: int | None = None,
     country: str | None = None,
+    locale: str = "en",
 ) -> dict:
     """Return one page of the For-You feed.
 
@@ -502,10 +530,10 @@ def build_feed(
             # Plan expired (or Redis was flushed): start a fresh session so the
             # client keeps scrolling instead of hitting a dead end.
             return build_feed(
-                db, user_id=user_id, device_id=device_id, cursor=None, limit=size, country=country
+                db, user_id=user_id, device_id=device_id, cursor=None, limit=size, country=country, locale=locale
             )
 
-    items, consumed = _materialize(db, plan, offset=offset, limit=size, user_id=user_id)
+    items, consumed = _materialize(db, plan, offset=offset, limit=size, user_id=user_id, locale=locale)
     _record_impressions(viewer_key(user_id, device_id), [item["drama"]["id"] for item in items])
 
     next_offset = offset + consumed

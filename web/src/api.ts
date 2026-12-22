@@ -92,8 +92,24 @@ function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
 
+function detectWebLocale(): string {
+  if (typeof navigator === "undefined") return "en";
+  const list = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : navigator.language ? [navigator.language] : [];
+  for (const tag of list) {
+    const primary = String(tag || "").trim().toLowerCase().split(/[-_]/)[0];
+    if (primary === "en" || primary === "zh" || primary === "hi" || primary === "bn") return primary;
+  }
+  return "en";
+}
+
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(apiUrl(url));
+  const sep = url.includes("?") ? "&" : "?";
+  const withLocale = url.startsWith("/v1/") && !/[?&]locale=/.test(url)
+    ? `${url}${sep}locale=${encodeURIComponent(detectWebLocale())}`
+    : url;
+  const res = await fetch(apiUrl(withLocale));
   if (!res.ok) throw new Error(`${res.status}`);
   return (await res.json()) as T;
 }

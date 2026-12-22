@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { isLocale, localeShort, nextLocale, t, type Locale } from "../copy";
+import { isLocale, t, type Locale } from "../copy";
 import { IconForYou, IconHome, IconMe, IconRewards, IconSearch } from "../icons";
+import { LocaleMenu } from "../ui/LocaleMenu";
 import { HomePage, type HomePreviewData } from "./HomePage";
 
 type Draft = Omit<HomePreviewData, "onTab" | "onBanner" | "onFloor"> & { locale: Locale };
@@ -38,7 +39,7 @@ export function HomePreview() {
         <span className="brand-name">18banana.tv</span>
       </div>
       <span style={{ flex: 1 }} />
-      <button className="icon-btn" onClick={() => send("minitv-home-locale", nextLocale(locale))} aria-label={t(locale, "me_language")}>{localeShort(locale)}</button>
+      <LocaleMenu locale={locale} onChange={(next) => send("minitv-home-locale", next)} variant="mobile" />
       <button className="icon-btn search-btn" aria-label={t(locale, "search")}><IconSearch /></button>
     </header>
     <main className="stage"><HomePage locale={locale} onOpen={() => undefined} preview={{ ...draft,

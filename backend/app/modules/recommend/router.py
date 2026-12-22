@@ -25,6 +25,7 @@ def feed(
     cursor: str | None = None,
     limit: int = Query(default=config.DEFAULT_PAGE_SIZE, ge=1, le=config.MAX_PAGE_SIZE),
     country: str | None = None,
+    locale: str = "en",
     user: User | None = Depends(optional_user),
     db: Session = Depends(get_db),
 ):
@@ -48,4 +49,5 @@ def feed(
         cursor=cursor,
         limit=limit,
         country=(country or "").strip().upper() or None,
+        locale=locale,
     )

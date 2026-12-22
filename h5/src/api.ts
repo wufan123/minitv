@@ -1,3 +1,4 @@
+import { loadLocale } from "./copy";
 import type {
   CommentCreateResult,
   CommentsPayload,
@@ -56,9 +57,14 @@ async function send(
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<unknown> {
+  let requestPath = path;
+  if (method === "GET" && path.startsWith("/v1/") && !/[?&]locale=/.test(path)) {
+    const sep = path.includes("?") ? "&" : "?";
+    requestPath = `${path}${sep}locale=${encodeURIComponent(loadLocale())}`;
+  }
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${API_BASE}${requestPath}`, {
       method,
       headers: {
         "Content-Type": "application/json",

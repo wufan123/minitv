@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.modules.billing.models import Order
+from app.modules.common import i18n
 from app.modules.common.models import AuditLog
 from app.modules.ops import settlements as settlement_service
 from app.modules.content import upload_service
@@ -139,7 +140,13 @@ class PartnerPasswordIn(BaseModel):
 
 class DramaCreateIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
     synopsis: str = Field(default="", max_length=5000)
+    synopsis_zh: str | None = Field(default=None, max_length=5000)
+    synopsis_hi: str | None = Field(default=None, max_length=5000)
+    synopsis_bn: str | None = Field(default=None, max_length=5000)
     free_episode_count: int = Field(default=DEFAULT_FREE_EPISODES, ge=0, le=1000)
     country_allowlist: str = Field(default="", max_length=200)
     age_rating: int | None = Field(default=None, ge=0, le=18)
@@ -147,7 +154,13 @@ class DramaCreateIn(BaseModel):
 
 class DramaUpdateIn(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
     synopsis: str | None = Field(default=None, max_length=5000)
+    synopsis_zh: str | None = Field(default=None, max_length=5000)
+    synopsis_hi: str | None = Field(default=None, max_length=5000)
+    synopsis_bn: str | None = Field(default=None, max_length=5000)
     cover_url: str | None = Field(default=None, max_length=500)
     tag_ids: list[int] | None = None
     free_episode_count: int | None = Field(default=None, ge=0, le=1000)
@@ -158,10 +171,16 @@ class DramaUpdateIn(BaseModel):
 class EpisodeCreateIn(BaseModel):
     episode_number: int | None = Field(default=None, ge=1, le=MAX_EPISODES)
     title: str = Field(default="", max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
 
 
 class EpisodeUpdateIn(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
+    title_zh: str | None = Field(default=None, max_length=200)
+    title_hi: str | None = Field(default=None, max_length=200)
+    title_bn: str | None = Field(default=None, max_length=200)
     episode_number: int | None = Field(default=None, ge=1, le=MAX_EPISODES)
 
 
@@ -252,10 +271,13 @@ def _episode_count(db: Session, drama_id: int) -> int:
 
 
 def _drama_out(db: Session, drama: Drama, *, with_episodes: bool = False) -> dict:
+    drama_trans = i18n.load_all_translations(db, "drama", [drama.id], fields=("title", "synopsis"))
     payload = {
         "id": drama.id,
         "title": drama.title,
+        **i18n.translation_fields(drama_trans, drama.id, "title"),
         "synopsis": drama.synopsis,
+        **i18n.translation_fields(drama_trans, drama.id, "synopsis"),
         "cover_url": drama.cover_url,
         "status": drama.status,
         "review_state": drama.review_state,
@@ -284,11 +306,13 @@ def _drama_out(db: Session, drama: Drama, *, with_episodes: bool = False) -> dic
                 .order_by(MediaUpload.id)
             ).all()
         }
+        ep_trans = i18n.load_all_translations(db, "episode", [item.id for item in episodes], fields=("title",))
         payload["episodes"] = [
             {
                 "id": item.id,
                 "episode_number": item.episode_number,
                 "title": item.title,
+                **i18n.translation_fields(ep_trans, item.id, "title"),
                 "status": item.status,
                 "upload_status": uploads.get(item.id),
                 "duration_seconds": item.duration_seconds,
@@ -487,6 +511,14 @@ def create_drama(
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="同名剧已存在") from exc
+    i18n.set_translations(
+        db, "drama", drama.id, "title",
+        {"zh": body.title_zh, "hi": body.title_hi, "bn": body.title_bn},
+    )
+    i18n.set_translations(
+        db, "drama", drama.id, "synopsis",
+        {"zh": body.synopsis_zh, "hi": body.synopsis_hi, "bn": body.synopsis_bn},
+    )
     _audit(db, user, "partner_drama_create", drama.id, {"title": drama.title})
     db.commit()
     db.refresh(drama)
@@ -534,6 +566,14 @@ def update_drama(
     for field in ("synopsis", "cover_url", "country_allowlist"):
         if data.get(field) is not None:
             setattr(drama, field, data[field].strip())
+    i18n.set_translations(
+        db, "drama", drama.id, "title",
+        {loc: data.get(f"title_{loc}") for loc in ("zh", "hi", "bn") if f"title_{loc}" in data},
+    )
+    i18n.set_translations(
+        db, "drama", drama.id, "synopsis",
+        {loc: data.get(f"synopsis_{loc}") for loc in ("zh", "hi", "bn") if f"synopsis_{loc}" in data},
+    )
     if data.get("free_episode_count") is not None:
         drama.free_episode_count = data["free_episode_count"]
     if "age_rating" in data:
@@ -619,6 +659,10 @@ def create_episode(
     )
     db.add(episode)
     db.flush()
+    i18n.set_translations(
+        db, "episode", episode.id, "title",
+        {"zh": body.title_zh, "hi": body.title_hi, "bn": body.title_bn},
+    )
     _audit(db, user, "partner_episode_create", drama.id, {"episode": number})
     db.commit()
     db.refresh(episode)
@@ -653,10 +697,16 @@ def update_episode(
         episode.episode_number = body.episode_number
     if body.title is not None:
         episode.title = body.title.strip()
+    i18n.set_translations(
+        db, "episode", episode.id, "title",
+        {"zh": body.title_zh, "hi": body.title_hi, "bn": body.title_bn},
+    )
     db.commit()
+    ep_trans = i18n.load_all_translations(db, "episode", [episode.id], fields=("title",))
     return {
         "id": episode.id,
         "title": episode.title,
+        **i18n.translation_fields(ep_trans, episode.id, "title"),
         "episode_number": episode.episode_number,
     }
 
@@ -989,7 +1039,9 @@ def delete_drama(
         )
     title = drama.title
     for item in episodes:
+        i18n.delete_translations(db, "episode", item.id)
         db.delete(item)
+    i18n.delete_translations(db, "drama", drama.id)
     db.execute(delete(DramaTag).where(DramaTag.drama_id == drama.id))
     db.delete(drama)
     _audit(db, user, "partner_drama_delete", None, {"title": title, "drama_id": drama_id})

@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.modules.common import i18n
 from app.modules.content import service as content
 from app.modules.content.models import Drama, Episode, Tag
 
@@ -28,11 +29,17 @@ router = APIRouter(prefix="/v1", tags=["public"])
 PREVIEW_LIMIT = 7
 
 
-def _drama_out(drama: Drama) -> dict:
+def _drama_out(
+    drama: Drama,
+    *,
+    drama_trans: dict[tuple[str, str], str] | None = None,
+    locale: str = "en",
+) -> dict:
+    trans = drama_trans or {}
     return {
         "id": drama.id,
-        "title": drama.title,
-        "synopsis": drama.synopsis,
+        "title": i18n.localized(trans, drama.id, "title", locale, fallback=drama.title),
+        "synopsis": i18n.localized(trans, drama.id, "synopsis", locale, fallback=drama.synopsis),
         "cover_url": drama.cover_url,
         "status": drama.status,
         "free_episode_count": drama.free_episode_count,
@@ -94,23 +101,36 @@ def _episode_counters(db: Session) -> dict[int, dict]:
 _tags_by_drama = content.tags_by_drama
 
 
-def _preview_drama_out(drama: Drama, counters: dict, tags: list[Tag]) -> dict:
+def _preview_drama_out(
+    drama: Drama,
+    counters: dict,
+    tags: list[Tag],
+    *,
+    drama_trans: dict[tuple[str, str], str] | None = None,
+    tag_trans: dict[tuple[str, str], str] | None = None,
+    locale: str = "en",
+) -> dict:
+    d_trans = drama_trans or {}
+    t_trans = tag_trans or {}
     return {
         "id": drama.id,
-        "title": drama.title,
-        "synopsis": drama.synopsis,
+        "title": i18n.localized(d_trans, drama.id, "title", locale, fallback=drama.title),
+        "synopsis": i18n.localized(d_trans, drama.id, "synopsis", locale, fallback=drama.synopsis),
         "cover_url": drama.cover_url,
         "play_count": drama.play_count,
         "free_episode_count": drama.free_episode_count,
         "coin_price_per_episode": drama.coin_price_per_episode,
         "episode_count": counters.get("episode_count", 0),
         "free_playable_count": counters.get("free_playable_count", 0),
-        "tags": [tag.name_en for tag in tags],
+        "tags": [
+            i18n.localized(t_trans, tag.id, "name", locale, fallback=tag.name_en, zh_fallback=tag.name_zh)
+            for tag in tags
+        ],
     }
 
 
 @router.get("/preview")
-def preview_catalog(db: Session = Depends(get_db)):
+def preview_catalog(locale: str = "en", db: Session = Depends(get_db)):
     """Website trial surface: first N dramas per category, public data only.
 
     A drama is previewable when it is published and has at least one
@@ -119,14 +139,31 @@ def preview_catalog(db: Session = Depends(get_db)):
     dramas are ordered by play count, then recency. "All shows" is a
     pseudo-category with the same per-category cap.
     """
+    loc = i18n.normalize_locale(locale)
     counters = _episode_counters(db)
     dramas = _previewable_dramas(db, counters)
     previewable_ids = {d.id for d in dramas}
     counters = {pid: counters[pid] for pid in previewable_ids}
     tags_by_drama = _tags_by_drama(db, [d.id for d in dramas])
+    all_tags = list(
+        db.scalars(
+            select(Tag)
+            .where(Tag.status == "enabled")
+            .order_by(Tag.category.asc(), Tag.id)  # "main" sorts before "sub"
+        )
+    )
+    drama_trans = i18n.load_translations(db, "drama", [d.id for d in dramas], fields=("title", "synopsis"), locale=loc)
+    tag_trans = i18n.load_translations(db, "tag", [t.id for t in all_tags], fields=("name",), locale=loc)
 
     def card(drama: Drama) -> dict:
-        return _preview_drama_out(drama, counters.get(drama.id, {}), tags_by_drama.get(drama.id, []))
+        return _preview_drama_out(
+            drama,
+            counters.get(drama.id, {}),
+            tags_by_drama.get(drama.id, []),
+            drama_trans=drama_trans,
+            tag_trans=tag_trans,
+            locale=loc,
+        )
 
     categories: list[dict] = [
         {
@@ -138,13 +175,6 @@ def preview_catalog(db: Session = Depends(get_db)):
         }
     ]
 
-    all_tags = list(
-        db.scalars(
-            select(Tag)
-            .where(Tag.status == "enabled")
-            .order_by(Tag.category.asc(), Tag.id)  # "main" sorts before "sub"
-        )
-    )
     for tag in all_tags:
         linked = [d for d in dramas if tag in tags_by_drama.get(d.id, [])]
         if not linked:
@@ -152,7 +182,7 @@ def preview_catalog(db: Session = Depends(get_db)):
         categories.append(
             {
                 "id": tag.id,
-                "name": tag.name_en,
+                "name": i18n.localized(tag_trans, tag.id, "name", loc, fallback=tag.name_en, zh_fallback=tag.name_zh),
                 "main": tag.category == "main",
                 "total": len(linked),
                 "dramas": [card(d) for d in linked[:PREVIEW_LIMIT]],
@@ -162,13 +192,14 @@ def preview_catalog(db: Session = Depends(get_db)):
 
 
 @router.get("/preview/dramas/{drama_id}")
-def preview_drama(drama_id: int, db: Session = Depends(get_db)):
+def preview_drama(drama_id: int, locale: str = "en", db: Session = Depends(get_db)):
     """Preview detail for one drama: metadata plus the published episode list.
 
     Locked episodes appear in the list (the website shows them behind a lock
     and sends users to the app) but this response never contains playback
     URLs for them.
     """
+    loc = i18n.normalize_locale(locale)
     drama = content.get_published_drama(db, drama_id)
     if drama is None:
         raise HTTPException(status_code=404, detail="drama not found")
@@ -186,13 +217,18 @@ def preview_drama(drama_id: int, db: Session = Depends(get_db)):
     total_episode_count = db.scalar(
         select(func.count()).select_from(Episode).where(Episode.drama_id == drama.id)
     ) or 0
+    drama_trans = i18n.load_translations(db, "drama", [drama.id], fields=("title", "synopsis"), locale=loc)
+    tag_trans = i18n.load_translations(db, "tag", [t.id for t in tags], fields=("name",), locale=loc)
+    ep_trans = i18n.load_translations(db, "episode", [ep.id for ep in episodes], fields=("title",), locale=loc)
     return {
-        "drama": _preview_drama_out(drama, counters, tags),
+        "drama": _preview_drama_out(
+            drama, counters, tags, drama_trans=drama_trans, tag_trans=tag_trans, locale=loc
+        ),
         "items": [
             {
                 "id": ep.id,
                 "episode_number": ep.episode_number,
-                "title": ep.title,
+                "title": i18n.localized(ep_trans, ep.id, "title", loc, fallback=ep.title),
                 "duration_seconds": ep.duration_seconds,
                 "free": ep.episode_number <= drama.free_episode_count,
             }
@@ -203,20 +239,26 @@ def preview_drama(drama_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/home")
-def home(db: Session = Depends(get_db)):
+def home(locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     dramas = content.list_published_dramas(db)
-    return {"items": [_drama_out(d) for d in dramas]}
+    drama_trans = i18n.load_translations(db, "drama", [d.id for d in dramas], fields=("title", "synopsis"), locale=loc)
+    return {"items": [_drama_out(d, drama_trans=drama_trans, locale=loc) for d in dramas]}
 
 
 @router.get("/dramas/{drama_id}")
-def drama_detail(drama_id: int, db: Session = Depends(get_db)):
+def drama_detail(drama_id: int, locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     drama = content.get_published_drama(db, drama_id)
     if drama is None:
         raise HTTPException(status_code=404, detail="drama not found")
-    return _drama_out(drama)
+    drama_trans = i18n.load_translations(db, "drama", [drama.id], fields=("title", "synopsis"), locale=loc)
+    return _drama_out(drama, drama_trans=drama_trans, locale=loc)
 
 
 @router.get("/search")
-def search(q: str = Query(min_length=1), db: Session = Depends(get_db)):
+def search(q: str = Query(min_length=1), locale: str = "en", db: Session = Depends(get_db)):
+    loc = i18n.normalize_locale(locale)
     dramas = content.search_published_dramas(db, q)
-    return {"items": [_drama_out(d) for d in dramas]}
+    drama_trans = i18n.load_translations(db, "drama", [d.id for d in dramas], fields=("title", "synopsis"), locale=loc)
+    return {"items": [_drama_out(d, drama_trans=drama_trans, locale=loc) for d in dramas]}
