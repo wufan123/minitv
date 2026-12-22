@@ -35,6 +35,8 @@ type TabRow = {
   code: string;
   title_en: string;
   title_zh: string;
+  title_hi?: string;
+  title_bn?: string;
   position: number;
   enabled: boolean;
   locked: boolean;
@@ -44,6 +46,9 @@ type TabRow = {
 type GroupRow = {
   id: number;
   name: string;
+  name_zh?: string;
+  name_hi?: string;
+  name_bn?: string;
   position: number;
   status: string;
   style: FloorStyle;
@@ -59,7 +64,13 @@ type BannerRow = {
   title: string | null;
   cover_url: string | null;
   kicker: string;
+  kicker_zh?: string;
+  kicker_hi?: string;
+  kicker_bn?: string;
   headline: string;
+  headline_zh?: string;
+  headline_hi?: string;
+  headline_bn?: string;
   status: string;
   position: number;
 };
@@ -154,6 +165,8 @@ export function HomeOpsPage() {
   const [bannerSearch, setBannerSearch] = useState("");
   const [addingTab, setAddingTab] = useState(false);
   const [addingFloor, setAddingFloor] = useState(false);
+  const [editingTab, setEditingTab] = useState<TabRow | null>(null);
+  const [editingFloor, setEditingFloor] = useState<GroupRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -371,11 +384,22 @@ export function HomeOpsPage() {
                   {(onArm) => (
                     <>
                       <Handle locked={tab.locked} onArm={onArm} />
-                      <div style={{ minWidth: 0 }}>
+                      <div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 6 }}>
                         <Typography.Text style={{ fontSize: 13 }}>{tab.title_zh || tab.title_en}</Typography.Text>
-                        <Typography.Text type="secondary" style={{ marginLeft: 6, fontSize: 11 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
                           {tab.code}
                         </Typography.Text>
+                        <Button
+                          size="small"
+                          type="link"
+                          style={{ padding: 0, height: "auto", fontSize: 11 }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setEditingTab(tab);
+                          }}
+                        >
+                          多语言
+                        </Button>
                       </div>
                       {tab.locked ? (
                         <Tag color="red" style={{ margin: 0, justifySelf: "start" }}>
@@ -568,11 +592,22 @@ export function HomeOpsPage() {
                 {(onArm) => (
                   <>
                     <Handle onArm={onArm} title="按住拖动排序，也可用右侧箭头微调" />
-                    <div style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 6 }}>
                       <Typography.Text style={{ fontSize: 13 }}>{group.name}</Typography.Text>
-                      <Typography.Text type="secondary" style={{ marginLeft: 6, fontSize: 11 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
                         {group.drama_count} 部
                       </Typography.Text>
+                      <Button
+                        size="small"
+                        type="link"
+                        style={{ padding: 0, height: "auto", fontSize: 11 }}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setEditingFloor(group);
+                        }}
+                      >
+                        多语言
+                      </Button>
                     </div>
                     <Select
                       size="small"
@@ -784,6 +819,24 @@ export function HomeOpsPage() {
           setAddingFloor(false);
         }}
       />
+      <EditTabLocaleModal
+        tab={editingTab}
+        onCancel={() => setEditingTab(null)}
+        onSave={async (body) => {
+          if (!editingTab) return;
+          await patchTab(editingTab, body);
+          setEditingTab(null);
+        }}
+      />
+      <EditFloorLocaleModal
+        group={editingFloor}
+        onCancel={() => setEditingFloor(null)}
+        onSave={async (body) => {
+          if (!editingFloor) return;
+          await patchGroup(editingFloor, body);
+          setEditingFloor(null);
+        }}
+      />
     </div>
   );
 }
@@ -815,11 +868,18 @@ function BannerCard({
   onDragOver: () => void;
   onDrop: () => void;
   onMove: (direction: -1 | 1) => void;
-  onChange: (field: "kicker" | "headline", value: string) => void;
-  onCommit: (field: "kicker" | "headline", value: string) => void;
+  onChange: (
+    field: "kicker" | "headline" | "kicker_zh" | "kicker_hi" | "kicker_bn" | "headline_zh" | "headline_hi" | "headline_bn",
+    value: string,
+  ) => void;
+  onCommit: (
+    field: "kicker" | "headline" | "kicker_zh" | "kicker_hi" | "kicker_bn" | "headline_zh" | "headline_hi" | "headline_bn",
+    value: string,
+  ) => void;
   onRemove: () => Promise<void>;
 }) {
   const [armed, setArmed] = useState(false);
+  const [showI18n, setShowI18n] = useState(false);
   return (
     <div
       draggable={armed}
@@ -897,6 +957,45 @@ function BannerCard({
             onBlur={() => onCommit("headline", banner.headline)}
           />
         </Field>
+        <Button
+          size="small"
+          type="link"
+          style={{ padding: 0, height: "auto", fontSize: 11, marginBottom: showI18n ? 6 : 0 }}
+          onClick={() => setShowI18n((v) => !v)}
+        >
+          {showI18n ? "收起多语言" : "多语言译文"}
+        </Button>
+        {showI18n && (
+          <div style={{ display: "grid", gap: 4, marginBottom: 4 }}>
+            {(["zh", "hi", "bn"] as const).map((loc) => {
+              const label = loc === "zh" ? "中" : loc === "hi" ? "हि" : "বা";
+              const kf = `kicker_${loc}` as const;
+              const hf = `headline_${loc}` as const;
+              return (
+                <div key={loc} style={{ display: "grid", gap: 3 }}>
+                  <Input
+                    size="small"
+                    addonBefore={`${label} 钩子`}
+                    value={banner[kf] ?? ""}
+                    placeholder="留空显示英文"
+                    maxLength={80}
+                    onChange={(event) => onChange(kf, event.target.value)}
+                    onBlur={() => onCommit(kf, banner[kf] ?? "")}
+                  />
+                  <Input
+                    size="small"
+                    addonBefore={`${label} 标题`}
+                    value={banner[hf] ?? ""}
+                    placeholder="留空显示英文"
+                    maxLength={80}
+                    onChange={(event) => onChange(hf, event.target.value)}
+                    onBlur={() => onCommit(hf, banner[hf] ?? "")}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, gap: 6 }}>
           <Typography.Text
             type="secondary"
@@ -1206,11 +1305,20 @@ function AddTabModal({
   open: boolean;
   groups: GroupRow[];
   onCancel: () => void;
-  onCreate: (body: { code: string; title_en: string; title_zh: string; group_id: number }) => Promise<void>;
+  onCreate: (body: {
+    code: string;
+    title_en: string;
+    title_zh: string;
+    title_hi?: string;
+    title_bn?: string;
+    group_id: number;
+  }) => Promise<void>;
 }) {
   const [code, setCode] = useState("");
   const [titleZh, setTitleZh] = useState("");
   const [titleEn, setTitleEn] = useState("");
+  const [titleHi, setTitleHi] = useState("");
+  const [titleBn, setTitleBn] = useState("");
   const [groupId, setGroupId] = useState<number | null>(null);
   return (
     <Modal
@@ -1223,10 +1331,19 @@ function AddTabModal({
           message.warning("编码、英文标题和分组都要填");
           return;
         }
-        await onCreate({ code: code.trim(), title_en: titleEn.trim(), title_zh: titleZh.trim(), group_id: groupId });
+        await onCreate({
+          code: code.trim(),
+          title_en: titleEn.trim(),
+          title_zh: titleZh.trim(),
+          title_hi: titleHi.trim(),
+          title_bn: titleBn.trim(),
+          group_id: groupId,
+        });
         setCode("");
         setTitleEn("");
         setTitleZh("");
+        setTitleHi("");
+        setTitleBn("");
         setGroupId(null);
       }}
     >
@@ -1236,6 +1353,12 @@ function AddTabModal({
         </Field>
         <Field label="英文名">
           <Input value={titleEn} placeholder="如 Ranking" onChange={(event) => setTitleEn(event.target.value)} />
+        </Field>
+        <Field label="印地语 (हिन्दी，留空显示英文)">
+          <Input value={titleHi} placeholder="留空时显示英文" onChange={(event) => setTitleHi(event.target.value)} />
+        </Field>
+        <Field label="孟加拉语 (বাংলা，留空显示英文)">
+          <Input value={titleBn} placeholder="留空时显示英文" onChange={(event) => setTitleBn(event.target.value)} />
         </Field>
         <Field label="编码">
           <Input value={code} placeholder="如 ranking" onChange={(event) => setCode(event.target.value)} />
@@ -1248,6 +1371,120 @@ function AddTabModal({
             options={groups.map((group) => ({ value: group.id, label: group.name }))}
             onChange={setGroupId}
           />
+        </Field>
+      </Space>
+    </Modal>
+  );
+}
+
+function EditTabLocaleModal({
+  tab,
+  onCancel,
+  onSave,
+}: {
+  tab: TabRow | null;
+  onCancel: () => void;
+  onSave: (body: Partial<TabRow>) => Promise<void>;
+}) {
+  const [titleEn, setTitleEn] = useState("");
+  const [titleZh, setTitleZh] = useState("");
+  const [titleHi, setTitleHi] = useState("");
+  const [titleBn, setTitleBn] = useState("");
+  useEffect(() => {
+    if (!tab) return;
+    setTitleEn(tab.title_en ?? "");
+    setTitleZh(tab.title_zh ?? "");
+    setTitleHi(tab.title_hi ?? "");
+    setTitleBn(tab.title_bn ?? "");
+  }, [tab]);
+  return (
+    <Modal
+      title={tab ? `频道多语言 · ${tab.code}` : "频道多语言"}
+      open={Boolean(tab)}
+      onCancel={onCancel}
+      destroyOnHidden
+      onOk={async () => {
+        if (!titleEn.trim()) {
+          message.warning("英文名必填");
+          return;
+        }
+        await onSave({
+          title_en: titleEn.trim(),
+          title_zh: titleZh.trim(),
+          title_hi: titleHi.trim(),
+          title_bn: titleBn.trim(),
+        });
+      }}
+    >
+      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+        <Field label="英文名（必填）">
+          <Input value={titleEn} onChange={(e) => setTitleEn(e.target.value)} />
+        </Field>
+        <Field label="中文名">
+          <Input value={titleZh} placeholder="留空时显示英文" onChange={(e) => setTitleZh(e.target.value)} />
+        </Field>
+        <Field label="印地语 (हिन्दी)">
+          <Input value={titleHi} placeholder="留空时显示英文" onChange={(e) => setTitleHi(e.target.value)} />
+        </Field>
+        <Field label="孟加拉语 (বাংলা)">
+          <Input value={titleBn} placeholder="留空时显示英文" onChange={(e) => setTitleBn(e.target.value)} />
+        </Field>
+      </Space>
+    </Modal>
+  );
+}
+
+function EditFloorLocaleModal({
+  group,
+  onCancel,
+  onSave,
+}: {
+  group: GroupRow | null;
+  onCancel: () => void;
+  onSave: (body: Partial<GroupRow>) => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [nameZh, setNameZh] = useState("");
+  const [nameHi, setNameHi] = useState("");
+  const [nameBn, setNameBn] = useState("");
+  useEffect(() => {
+    if (!group) return;
+    setName(group.name ?? "");
+    setNameZh(group.name_zh ?? "");
+    setNameHi(group.name_hi ?? "");
+    setNameBn(group.name_bn ?? "");
+  }, [group]);
+  return (
+    <Modal
+      title={group ? `楼层名称多语言 · ${group.name}` : "楼层名称多语言"}
+      open={Boolean(group)}
+      onCancel={onCancel}
+      destroyOnHidden
+      onOk={async () => {
+        if (!name.trim()) {
+          message.warning("默认名称必填");
+          return;
+        }
+        await onSave({
+          name: name.trim(),
+          name_zh: nameZh.trim(),
+          name_hi: nameHi.trim(),
+          name_bn: nameBn.trim(),
+        });
+      }}
+    >
+      <Space direction="vertical" size={8} style={{ width: "100%" }}>
+        <Field label="默认名称（必填）">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="中文 (留空时显示默认名称)">
+          <Input value={nameZh} placeholder="留空时显示默认名称" onChange={(e) => setNameZh(e.target.value)} />
+        </Field>
+        <Field label="印地语 (हिन्दी)">
+          <Input value={nameHi} placeholder="留空时显示默认名称" onChange={(e) => setNameHi(e.target.value)} />
+        </Field>
+        <Field label="孟加拉语 (বাংলা)">
+          <Input value={nameBn} placeholder="留空时显示默认名称" onChange={(e) => setNameBn(e.target.value)} />
         </Field>
       </Space>
     </Modal>

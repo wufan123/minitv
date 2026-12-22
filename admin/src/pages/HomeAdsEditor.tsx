@@ -4,7 +4,15 @@ import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined, Uploa
 import { api, errorText } from "../api";
 import { reorder } from "./dragSort";
 
-type Ad = { title: string; icon_url: string; target_url: string; enabled: boolean };
+type Ad = {
+  title: string;
+  title_zh?: string;
+  title_hi?: string;
+  title_bn?: string;
+  icon_url: string;
+  target_url: string;
+  enabled: boolean;
+};
 export type AdConfig = { enabled: boolean; items: Ad[] };
 const endpoint = "/admin/v1/home-ads";
 const iconUploadEndpoint = "/admin/v1/home-ads/icon";
@@ -131,6 +139,14 @@ export function HomeAdsEditor({ draft, onChange }: {
         <Popconfirm title="移除这条广告？保存后生效" onConfirm={() => change(items.filter((_, j) => j !== i))}>
           <Button size="small" aria-label="删除广告" danger disabled={saving} icon={<DeleteOutlined />} />
         </Popconfirm>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+        <Input size="small" addonBefore="中" placeholder="留空显示英文" maxLength={24} disabled={saving}
+          value={ad.title_zh ?? ""} onChange={e => update(i, { title_zh: e.target.value })} />
+        <Input size="small" addonBefore="हि" placeholder="印地语（留空显示英文）" maxLength={24} disabled={saving}
+          value={ad.title_hi ?? ""} onChange={e => update(i, { title_hi: e.target.value })} />
+        <Input size="small" addonBefore="বা" placeholder="孟加拉语（留空显示英文）" maxLength={24} disabled={saving}
+          value={ad.title_bn ?? ""} onChange={e => update(i, { title_bn: e.target.value })} />
       </div>
       <Input addonBefore="图标地址" placeholder="点击上方上传图标，或粘贴 https://…/icon.png" maxLength={2083} disabled={saving}
         value={ad.icon_url} onChange={e => update(i, { icon_url: e.target.value.trim() })} />
