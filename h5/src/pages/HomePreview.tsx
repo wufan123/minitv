@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { t, type Locale } from "../copy";
+import { isLocale, localeShort, nextLocale, t, type Locale } from "../copy";
 import { IconForYou, IconHome, IconMe, IconRewards, IconSearch } from "../icons";
 import { HomePage, type HomePreviewData } from "./HomePage";
 
@@ -14,7 +14,7 @@ export function HomePreview() {
       if (event.source !== window.parent || event.origin !== parentOrigin || event.data?.type !== "minitv-home-draft") return;
       const data = event.data.draft;
       if (data && Array.isArray(data.tabs) && Array.isArray(data.banners) && Array.isArray(data.groups)
-          && (data.locale === "en" || data.locale === "zh")) setDraft(data);
+          && isLocale(data.locale)) setDraft(data);
     };
     window.addEventListener("message", receive);
     send("minitv-home-ready");
@@ -30,7 +30,7 @@ export function HomePreview() {
   ];
   return <div className="app">
     {import.meta.env.VITE_DEMO_MODE === "1" && <div style={{ textAlign: "center", background: "#33220e", color: "#ffd99a", padding: "6px 12px", fontSize: 12 }}>
-      {locale === "zh" ? "功能演示 · 测试样片与测试金币 · 不产生真实付款" : "Demo · Sample videos and test coins · No real payments"}
+      {t(locale, "demo_banner")}
     </div>}
     <header className="topbar">
       <div className="brand" role="heading" aria-level={1}>
@@ -38,7 +38,7 @@ export function HomePreview() {
         <span className="brand-name">18banana.tv</span>
       </div>
       <span style={{ flex: 1 }} />
-      <button className="icon-btn" onClick={() => send("minitv-home-locale", locale === "zh" ? "en" : "zh")}>{locale === "zh" ? "EN" : "中"}</button>
+      <button className="icon-btn" onClick={() => send("minitv-home-locale", nextLocale(locale))} aria-label={t(locale, "me_language")}>{localeShort(locale)}</button>
       <button className="icon-btn search-btn" aria-label={t(locale, "search")}><IconSearch /></button>
     </header>
     <main className="stage"><HomePage locale={locale} onOpen={() => undefined} preview={{ ...draft,

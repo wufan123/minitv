@@ -255,7 +255,7 @@ function BannerCarousel({ banners, locale, onOpen, selectedIndex, onIndex }: {
                 <h2 className="headline">{banner.headline || banner.title || ""}</h2>
                 <span className="banner-play-btn" aria-hidden="true">
                   <IconPlaySmall size={14} />
-                  <span>{locale === "zh" ? "立即观看" : "Watch"}</span>
+                  <span>{t(locale, "watch_now")}</span>
                 </span>
               </div>
             </div>
@@ -268,7 +268,7 @@ function BannerCarousel({ banners, locale, onOpen, selectedIndex, onIndex }: {
         </div>
       )}
       {banners.length > 1 && (
-        <div className="banner-thumbnails" aria-label={locale === "zh" ? "选择主视觉" : "Choose featured drama"}>
+        <div className="banner-thumbnails" aria-label={t(locale, "choose_featured")}>
           {banners.map((banner, index) => (
             <button
               key={banner.id}

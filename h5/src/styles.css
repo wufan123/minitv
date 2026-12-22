@@ -1664,6 +1664,9 @@ img { display: block; max-width: 100%; }
 .me-set-row > span { font-size: 13.5px; color: #fff; }
 .me-seg {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
   padding: 3px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);

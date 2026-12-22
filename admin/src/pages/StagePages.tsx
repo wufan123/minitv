@@ -875,7 +875,7 @@ const GENDER_OPTIONS = [
   { value: "other", label: "其他" },
 ];
 
-const LOCALE_OPTIONS = ["en", "zh", "ja", "ko", "es", "pt"].map((value) => ({ value, label: value }));
+const LOCALE_OPTIONS = ["en", "zh", "hi", "bn", "ja", "ko", "es", "pt"].map((value) => ({ value, label: value }));
 
 /** 头像 + 昵称 + 副标题（简介 / 邮箱）两行单元格。 */
 function UserCell({ row }: { row: AdminUserRow }) {

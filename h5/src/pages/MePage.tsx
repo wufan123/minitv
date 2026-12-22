@@ -19,7 +19,7 @@ import {
   type CurrentAppInfo,
 } from "../appUpdate";
 import type { Locale } from "../copy";
-import { t } from "../copy";
+import { LOCALES, localeTag, t } from "../copy";
 import {
   IconBell,
   IconBookmark,
@@ -297,7 +297,7 @@ export function MePage({
             <i>
               {t(locale, user.membership.canceling ? "premium_ends_on" : "premium_active_until", {
                 date: user.membership.until
-                  ? new Date(user.membership.until).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", {
+                  ? new Date(user.membership.until).toLocaleDateString(localeTag(locale), {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
@@ -847,7 +847,7 @@ function LedgerSheet({
 function formatWhen(value: string, locale: Locale): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
+  return date.toLocaleString(localeTag(locale), {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -998,20 +998,16 @@ function SettingsSheet({
           <div className="me-set-item">
             <span className="me-set-label">{t(locale, "me_language")}</span>
             <div className="me-seg">
-              <button
-                type="button"
-                className={locale === "en" ? "on" : ""}
-                onClick={() => onLocale("en")}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                className={locale === "zh" ? "on" : ""}
-                onClick={() => onLocale("zh")}
-              >
-                中文
-              </button>
+              {LOCALES.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={locale === item.code ? "on" : ""}
+                  onClick={() => onLocale(item.code)}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>

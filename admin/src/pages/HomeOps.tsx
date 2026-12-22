@@ -1046,7 +1046,7 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
   loading: boolean;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [locale, setLocale] = useState<"en" | "zh">("en");
+  const [locale, setLocale] = useState<"en" | "zh" | "hi" | "bn">("en");
   const h5Url = useMemo(() => {
     const parse = (value?: string) => {
       if (!value) return null;
@@ -1089,7 +1089,7 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
       if (type === "minitv-home-tab" && shown.some((tab) => tab.code === value)) onTab(value);
       if (type === "minitv-home-banner" && Number.isInteger(value)) onBanner(value);
       if (type === "minitv-home-floor" && floors.some((floor) => floor.id === value)) onFloor(value);
-      if (type === "minitv-home-locale" && (value === "en" || value === "zh")) setLocale(value);
+      if (type === "minitv-home-locale" && (value === "en" || value === "zh" || value === "hi" || value === "bn")) setLocale(value);
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
@@ -1097,7 +1097,12 @@ function PhonePreview({ ads, tabs, activeCode, onTab, banners, bannerIndex, onBa
   return <div style={{ position: "sticky", top: 16 }}>
     <Space style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>实时预览 · {isDiscover ? "发现" : (tab?.title_zh || tab?.title_en || "频道")}</Typography.Text>
-      <Select size="small" value={locale} onChange={setLocale} options={[{ value: "en", label: "English" }, { value: "zh", label: "中文" }]} />
+      <Select size="small" value={locale} onChange={setLocale} options={[
+        { value: "en", label: "English" },
+        { value: "zh", label: "中文" },
+        { value: "hi", label: "हिन्दी" },
+        { value: "bn", label: "বাংলা" },
+      ]} />
     </Space>
     <div style={{ width: 268, height: 554, margin: "0 auto", padding: 10, borderRadius: 34,
       background: "#0c0a0b", border: "1px solid rgba(0,0,0,0.16)", boxShadow: "0 6px 20px rgba(0,0,0,0.12)" }}>

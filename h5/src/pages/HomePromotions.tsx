@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { useEffect, useRef, useState } from "react";
 import { getJson } from "../api";
-import type { Locale } from "../copy";
+import { t, type Locale } from "../copy";
 import type { HomeAd } from "../types";
 import "./home-promotions.css";
 
@@ -30,30 +30,30 @@ export function AppDownload({ locale, preview }: Props) {
     try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch {}
   };
   return (
-    <div className="app-download" role="region" aria-label={locale === "zh" ? "下载 APP" : "Download APP"}>
+    <div className="app-download" role="region" aria-label={t(locale, "app_download_title")}>
       <img className="app-download-icon" src="/brand-logo.png" alt="" aria-hidden="true" />
       <span className="app-download-divider" aria-hidden="true" />
       <div className="app-download-copy">
         <strong className="app-download-title">
-          {locale === "zh" ? "下载 APP" : "Download APP"}
+          {t(locale, "app_download_title")}
         </strong>
         <span className="app-download-sub">
-          {locale === "zh" ? "更流畅观看 · 随时追剧" : "Smoother playback · Watch anytime"}
+          {t(locale, "app_download_sub")}
         </span>
       </div>
       <a
         className="app-download-cta"
         download={file}
         href={href}
-        title={locale === "zh" ? "下载 Android 安装包" : "Download Android APK"}
+        title={t(locale, "app_download_apk_title")}
       >
-        {locale === "zh" ? "立即下载" : "Download"}
+        {t(locale, "app_download_cta")}
       </a>
       <button
         type="button"
         className="app-download-close"
         onClick={close}
-        aria-label={locale === "zh" ? "关闭下载提示" : "Dismiss download banner"}
+        aria-label={t(locale, "app_download_dismiss")}
       >
         ×
       </button>
@@ -87,7 +87,7 @@ export function HomeAds({ items, preview, locale }: Props & { items: HomeAd[] })
       <strong>{ad.title}</strong>
     </a>)}
   </div>;
-  return <section className="home-promos" aria-label={locale === "zh" ? "广告" : "Sponsored"}>
+  return <section className="home-promos" aria-label={t(locale, "sponsored")}>
     <div className="promo-viewport" ref={viewport}>
       <div className={loop ? "promo-track moving" : "promo-track"}
         style={{ animationDuration: items.length * 3.5 + "s" }}>

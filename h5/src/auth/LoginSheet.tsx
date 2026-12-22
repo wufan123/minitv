@@ -249,9 +249,9 @@ function LoginForm({
         <div className="auth-body">
           {import.meta.env.VITE_DEMO_MODE === "1" && (
             <div style={{ marginBottom: 16 }}>
-              <p className="auth-hint">{locale === "zh" ? "演示环境：使用体验账号，无需邮箱验证码。" : "Demo: try a disposable account without email."}</p>
+              <p className="auth-hint">{t(locale, "demo_account_hint")}</p>
               <button type="button" className="auth-primary" disabled={disabled} onClick={demoLogin}>
-                {locale === "zh" ? "进入体验账号" : "Try demo account"}
+                {t(locale, "demo_account_cta")}
               </button>
             </div>
           )}
